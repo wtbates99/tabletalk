@@ -1,0 +1,23 @@
+schema_version: tabletalk.tool/v1
+name: line_downtime
+description: >
+  Unplanned downtime events on one production line that overlap a time range,
+  with the operator's reason code and minutes stopped. Times are UTC.
+model: fct_downtime_events
+parameters:
+  line_id:
+    type: string
+    description: Production line identifier, for example L1.
+  start:
+    type: timestamp
+    description: Range start in UTC, inclusive.
+  end:
+    type: timestamp
+    description: Range end in UTC, exclusive.
+sql: |
+  select event_id, line_id, started_at, ended_at, reason_code, downtime_minutes
+  from fct_downtime_events
+  where line_id = :line_id and started_at < :end and ended_at > :start
+  order by started_at
+max_rows: 50
+timeout_seconds: 30

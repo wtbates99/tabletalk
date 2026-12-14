@@ -46,6 +46,13 @@ class Agent:
     max_rows: int = 1000
     timeout_seconds: int = 60
     max_scan_bytes: int | None = None
+    exposure: str | None = None
+    tools: tuple[str, ...] = ()
+    monitors: tuple[str, ...] = ()
+    can: tuple[str, ...] = ()
+    cannot_yet: tuple[str, ...] = ()
+    sql: bool = False
+    max_tool_rounds: int = 6
     source_path: Path | None = None
 
     def __post_init__(self) -> None:
@@ -56,8 +63,15 @@ class Agent:
             )
         if not self.description.strip():
             raise AgentError("Agent description must be a non-empty string")
-        if not self.select:
-            raise AgentError("Agent select must contain at least one dbt selector")
+        if not self.select and not self.exposure:
+            raise AgentError("Agent needs an exposure or at least one dbt selector in select")
+        if self.max_tool_rounds < 1:
+            raise AgentError("Agent max_tool_rounds must be a positive integer")
+
+    @property
+    def uses_tools(self) -> bool:
+        """An agent with tools answers through the tool loop, not by writing SQL."""
+        return bool(self.tools) or self.sql
 
     @classmethod
     def load(cls, path: str | Path) -> Agent:
@@ -82,8 +96,20 @@ class Agent:
         if not isinstance(description, str) or not description.strip():
             raise AgentError("Agent description must be a non-empty string")
         select = _strings(payload.get("select"), "select")
-        if not select:
-            raise AgentError("Agent select must contain at least one dbt selector")
+        exposure = payload.get("exposure")
+        if exposure is not None and (not isinstance(exposure, str) or not exposure.strip()):
+            raise AgentError("Agent exposure must be the name of a dbt exposure")
+        if not select and not exposure:
+            raise AgentError("Agent needs an exposure or at least one dbt selector in select")
+        max_tool_rounds = payload.get("max_tool_rounds", 6)
+        if (
+            not isinstance(max_tool_rounds, int)
+            or isinstance(max_tool_rounds, bool)
+            or max_tool_rounds < 1
+        ):
+            raise AgentError("Agent max_tool_rounds must be a positive integer")
+        if not isinstance(payload.get("sql", False), bool):
+            raise AgentError("Agent sql must be true or false")
         max_rows = payload.get("max_rows", 1000)
         timeout_seconds = payload.get("timeout_seconds", 60)
         if not isinstance(max_rows, int) or isinstance(max_rows, bool) or max_rows < 1:
@@ -123,6 +149,13 @@ class Agent:
             max_rows=max_rows,
             timeout_seconds=timeout_seconds,
             max_scan_bytes=max_scan_bytes,
+            exposure=exposure.strip() if exposure else None,
+            tools=_strings(payload.get("tools"), "tools"),
+            monitors=_strings(payload.get("monitors"), "monitors"),
+            can=_strings(payload.get("can"), "can"),
+            cannot_yet=_strings(payload.get("cannot_yet"), "cannot_yet"),
+            sql=bool(payload.get("sql", False)),
+            max_tool_rounds=max_tool_rounds,
             source_path=source,
         )
 
@@ -131,8 +164,11 @@ class Agent:
             "schema_version": AGENT_SCHEMA,
             "name": self.name,
             "description": self.description,
-            "select": list(self.select),
         }
+        if self.exposure:
+            payload["exposure"] = self.exposure
+        if self.select or not self.exposure:
+            payload["select"] = list(self.select)
         if self.exclude:
             payload["exclude"] = list(self.exclude)
         if self.include_parents:
@@ -159,6 +195,13 @@ class Agent:
             payload["timeout_seconds"] = self.timeout_seconds
         if self.max_scan_bytes is not None:
             payload["max_scan_bytes"] = self.max_scan_bytes
+        for key in ("tools", "monitors", "can", "cannot_yet"):
+            if getattr(self, key):
+                payload[key] = list(getattr(self, key))
+        if self.sql:
+            payload["sql"] = True
+        if self.max_tool_rounds != 6:
+            payload["max_tool_rounds"] = self.max_tool_rounds
         return yaml.safe_dump(payload, sort_keys=False, allow_unicode=True)
 
     @property
@@ -166,8 +209,9 @@ class Agent:
         return hashlib.sha256(self.dump().encode()).hexdigest()
 
     def resolve(self, manifest: Manifest) -> ResolvedAgent:
+        selectors = (*self.select, *((f"exposure:{self.exposure}",) if self.exposure else ()))
         nodes = manifest.select(
-            self.select,
+            selectors,
             self.exclude,
             include_parents=self.include_parents,
             include_children=self.include_children,

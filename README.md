@@ -1,279 +1,206 @@
 # TableTalk
 
-**Mount a dbt project. Review proposed agents and evaluations. Record evidence of whether your data agents stay in scope and give correct answers.**
+**Trusted data agents on dbt.** Agents scoped to your dbt exposures answer through
+read-only tools and show their work. Monitors check your data deterministically
+and call an agent only when something breaks. Every answer can be replayed, and
+every dbt change is checked against what your agents rely on.
 
 [![Tests](https://github.com/wtbates99/tabletalk/actions/workflows/db_provider_tests.yml/badge.svg)](https://github.com/wtbates99/tabletalk/actions/workflows/db_provider_tests.yml)
-[![Python](https://img.shields.io/badge/python-3.11%2B-3776AB?logo=python&logoColor=white)](https://www.python.org/)
 [![PyPI](https://img.shields.io/pypi/v/tabletalk)](https://pypi.org/project/tabletalk/)
+[![Python](https://img.shields.io/badge/python-3.11%2B-3776AB?logo=python&logoColor=white)](https://www.python.org/)
 [![License](https://img.shields.io/badge/license-Apache%202.0-blue)](LICENSE)
 
-TableTalk is the dbt-native development, evaluation, and observability layer for
-trusted data agents. It uses the analytical knowledge that a company already
-maintains in dbt. It creates reproducible agents and replayable evaluation
-evidence. It does not require a second large semantic configuration system.
+![How TableTalk attaches to a dbt project](docs/images/overview.svg)
 
-TableTalk is not a general agent framework. It is not a BI dashboard. It does
-not replace dbt.
+## Why TableTalk
+
+- **dbt stays the source of truth.** Agents are scoped by dbt exposures and
+  selectors. Descriptions, tests, lineage, and owners come from your manifest and
+  are never copied into a second configuration system.
+- **Deterministic first, model second.** Monitors decide with plain arithmetic.
+  Stale or missing data is reported as a data problem, never as a drop. A healthy
+  run makes no model call at all.
+- **Evidence for everything.** Every answer and alert carries the SQL that ran,
+  the rows it returned, the dbt models it read, and which claims those rows
+  support. Recorded model turns replay with no network.
+
+## See it
+
+An answer with its receipt. This one is a recorded `gemma4:31b-cloud` run,
+replayed offline:
+
+![tabletalk ask printing an answer receipt](docs/images/answer-receipt.svg)
+
+A monitor run. The deterministic check found the drop, and the line leader agent
+investigated it with its tools. The unsupported cause was dropped automatically.
+The investigation shown here is replayed from the test suite's scripted model,
+not a live one:
+
+![tabletalk monitor run with an investigation](docs/images/monitor-run.svg)
+
+A backtest shows what a monitor would have sent before you turn it on:
+
+![tabletalk monitor backtest](docs/images/monitor-backtest.svg)
+
+A routine dbt pull request that silently widens an agent's access fails CI:
+
+![tabletalk plan --check catching scope drift](docs/images/plan-check.svg)
+
+## Try it in two minutes
+
+Everything below runs offline on DuckDB, with no model and no credentials.
+
+```console
+git clone https://github.com/wtbates99/tabletalk && cd tabletalk
+uv sync --all-groups
+make demo           # a dbt PR changes an agent's scope; plan --check blocks it
+make replay         # replay recorded evals and an answer receipt, no model call
+make monitors       # backtest and run a monitor on the example plant
+```
+
+## Use it on your dbt project
+
+```console
+pip install "tabletalk[duckdb]"        # or [snowflake], plus [azure] or [mcp]
+cd my-dbt-project && dbt docs generate
+tabletalk init
+```
+
+Describe an agent in a few lines of YAML. Its scope is a dbt exposure:
+
+```yaml
+# agents/line-leader.yaml
+schema_version: tabletalk.agent/v1
+name: line-leader
+description: Production-floor assistant for the hourly output board.
+exposure: line_output_board
+instructions:
+  - When output is low, find what is slow, since when, and how it compares to normal.
+tools: [line_hourly_output, line_downtime]
+monitors: [line_output_hourly]
+cannot_yet:
+  - Explain staffing causes; no staffing data is modeled.
+```
+
+Give it tools: named, parameterized, read-only queries on one dbt model each.
+
+```yaml
+# tools/line_downtime.yaml
+schema_version: tabletalk.tool/v1
+name: line_downtime
+description: Unplanned downtime events on one line in a time range.
+model: fct_downtime_events
+parameters:
+  line_id: {type: string, description: Production line identifier}
+  start: {type: timestamp, description: Range start in UTC}
+  end: {type: timestamp, description: Range end in UTC}
+sql: |
+  select line_id, started_at, ended_at, reason_code, downtime_minutes
+  from fct_downtime_events
+  where line_id = :line_id and started_at < :end and ended_at > :start
+```
+
+Then ask it something, or let a monitor watch the data:
+
+```console
+tabletalk ask line-leader "Why was line L1 slow at 2pm yesterday?"
+tabletalk monitor backtest line_output_hourly --from 2026-03-01T00:00:00Z --to 2026-03-11T00:00:00Z
+tabletalk monitor run line_output_hourly        # call this from your scheduler
+```
+
+The [agents, tools, and monitors guide](docs/agents-and-monitors.md) covers every
+field. The question → SQL agents with proposals, evals, and baselines are covered
+in [getting started](docs/getting-started.md).
+
+## What's included
+
+| Capability | Command | Details |
+|---|---|---|
+| Exposure-scoped agents with tools | `tabletalk ask` | [Agents and monitors](docs/agents-and-monitors.md) |
+| Deterministic monitors (same hour last week, or last N days against the N before), incidents, investigated alerts | `tabletalk monitor run` | [Agents and monitors](docs/agents-and-monitors.md) |
+| Backtests before go-live | `tabletalk monitor backtest` | [Agents and monitors](docs/agents-and-monitors.md) |
+| Answer receipts and offline replay | `tabletalk receipt replay` | [Receipt spec](docs/spec/receipt-v1.md) |
+| Reviewed proposals from dbt metadata | `tabletalk propose`, `approve` | [Getting started](docs/getting-started.md) |
+| Evals with trials, intervals, and baselines | `tabletalk eval run` | [Evals](docs/evals.md) |
+| Scope lock and drift checks in CI | `tabletalk lock`, `plan --check` | [Pull-request checks](docs/ci.md) |
+| Agents in Claude, Cursor, or any MCP client | `tabletalk mcp` | [MCP server](docs/mcp.md) |
+| Readiness score and certain dbt fixes | `tabletalk score`, `fix` | [Score](docs/score.md) |
+
+**Models:** any OpenAI-compatible endpoint (`openai`, `openai-compatible`,
+`ollama`) and Azure AI Foundry with Entra ID (`azure-foundry`).
+**Warehouses:** DuckDB and Snowflake, read through your dbt profile.
+
+## Security
+
+Your warehouse role is the security boundary. TableTalk adds deterministic checks
+in front of it. Every query, including every tool call, passes one SQL guard: a
+single read-only statement, only tables in the agent's dbt scope, only real
+columns, no sensitive columns unless approved, a row limit, and a Snowflake scan
+budget. Model-written SQL is off unless an agent sets `sql: true`. The
+[security model](docs/security-model.md) lists what the guard does not catch.
 
 ## Status
 
-**Alpha, in maintenance mode.** There is no active feature development. Bug
-fixes and security fixes are still reviewed, slowly (see
-[contributing](docs/contributing.md)).
+TableTalk is alpha software. Schemas are versioned (`tabletalk.*/v1`), and
+breaking changes are called out in the [changelog](CHANGELOG.md).
 
-What works, verified offline on DuckDB with the example project in this repo
-(`uv run pytest -q`, `make demo`, `make replay`, and CI on Python 3.11 to 3.13):
+Verified offline in CI on Python 3.11 to 3.13, on DuckDB with the two example
+projects:
 
-- The SQL guard: scope, columns, sensitive columns, the row limit, and a
-  result-column backstop, tested with 87 adversarial cases.
-- `tabletalk lock` and `tabletalk plan`, including `--check` failing on drift.
-- Strict eval replay and `tabletalk receipt replay` with no model call.
-- The GitHub Action, which runs on this repository's own pull requests.
-- `tabletalk mcp`, tested with an in-process MCP client.
-- `tabletalk score` and `tabletalk fix`.
+- The SQL guard, with 87 adversarial cases.
+- Lock, plan, and `plan --check` failing on drift.
+- Strict replay of evals and answer receipts.
+- The MCP server, with an in-process client.
+- Agents, tools, and monitors on the example plant, built with dbt-duckdb in the
+  tests: tool calls, investigations with a scripted model, incidents, shadow
+  alerts, idempotent reruns, backfills, backtests, and recorded replay.
 
-Not verified:
+Not verified yet:
 
-- A real Snowflake account. Snowflake auth, the scan budget, timeouts, and query
-  tags are tested only against a fake connector. `scripts/snowflake_check.py`
-  exists to check a real account, but it has not been run against one.
-- The Claude Desktop MCP configuration in [docs/mcp.md](docs/mcp.md).
-- The shields.io badge that `tabletalk score --badge` writes.
-- Source freshness in receipts from a real `dbt source freshness` run. It is
-  tested only with a hand-written `sources.json`, and the example project has
-  none.
-- Live models other than the recorded `gemma4:31b-cloud` runs.
+- **Live models in the tool loop.** Both the `azure-foundry` and the chat
+  completions paths are tested only with fake clients.
+  `scripts/azure_foundry_check.py` checks a real Foundry deployment but has not
+  been run against one. Live answers from the original question → SQL runtime
+  are verified with recorded `gemma4:31b-cloud` runs.
+- **A real Snowflake account.** Authentication, the scan budget, timeouts, and
+  query tags are tested against a fake connector. `scripts/snowflake_check.py`
+  exists but has not been run against an account. Monitor and tool SQL runs only
+  on DuckDB in the tests.
+- **Schedulers.** TableTalk ships no scheduler. `tabletalk monitor run` is the
+  command your scheduler calls.
+- The Claude Desktop setup in [docs/mcp.md](docs/mcp.md), and source freshness
+  from a real `dbt source freshness` run.
 
-## What TableTalk records
+## Documentation
 
-- `manifest.json` defines the queryable resources.
-- Agent files contain dbt selectors and small TableTalk policies.
-- Every agent and eval starts as a review-only proposal.
-- Approval binds the exact proposal, manifest, base files, and resource bytes.
-- Trusted semantic statements record source evidence.
-- Inferred statements remain untrusted until a user confirms them.
-- SQL validation runs before every read-only warehouse query.
-- Live questions and evals use the same runtime.
-- Approved reference queries provide changing-data ground truth.
-- Inference artifacts support strict replay with no model request.
-- Reports include hard checks, trial metrics, uncertainty, paired comparisons,
-  and failure ownership.
-
-## Install
-
-```console
-pip install tabletalk
-pip install "tabletalk[duckdb]"
-pip install "tabletalk[snowflake]"
-```
-
-TableTalk requires Python 3.11 or newer. The supported warehouses are DuckDB
-and Snowflake. SQLite works for tests and local experiments only.
-
-## Start from an existing dbt project
-
-```console
-cd my-dbt-project
-dbt parse
-dbt docs generate
-tabletalk init
-tabletalk propose
-tabletalk approve
-tabletalk eval run
-tabletalk ask revenue "What was recognized revenue last month?"
-```
-
-`tabletalk propose` analyzes dbt groups, tags, packages, paths, owners, access,
-metrics, semantic models, tests, constraints, descriptions, and lineage. It
-creates at most three coherent proposals. It prefers curated marts. It shows
-semantic gaps and exact file diffs. It does not write project resources.
-
-The approval command requires the exact proposal digest for automated use:
-
-```console
-tabletalk approve prp_EXAMPLE \
-  --yes \
-  --digest sha256:EXAMPLE \
-  --actor "$USER"
-```
-
-Approval fails if the manifest or a reviewed base file changed. TableTalk runs
-approved evals immediately.
-
-## Acquire missing meaning
-
-Provide a targeted answer:
-
-```console
-tabletalk propose \
-  --answer "time_basis:model.analytics.orders.booked_revenue=booked_date"
-```
-
-Preview an organizational query as evidence:
-
-```console
-tabletalk propose --sql-import finance/revenue.sql
-```
-
-Request optional model hypotheses:
-
-```console
-tabletalk propose --infer
-```
-
-TableTalk marks every model hypothesis as inferred. An inferred statement cannot
-support an answer. A user must confirm its meaning through a new proposal.
-
-## Evaluate and replay
-
-```console
-tabletalk eval run revenue --trials 3 --workers 2
-tabletalk eval run revenue --trials 3 --cache-policy replay
-tabletalk eval run revenue --baseline revenue-v1
-```
-
-Each run writes a concise terminal result and three detailed artifacts:
-
-- versioned JSON for tools
-- JUnit XML for CI
-- Markdown for a pull request.
-
-The report identifies the model, agent, manifest, semantic knowledge, prompt,
-runtime, warehouse, and inference fingerprint. It reports pass rate, a Wilson
-confidence interval, latency, tokens, configured cost, flaky outcomes, and
-deterministic failure diagnoses.
-
-## Answer receipts
-
-`tabletalk ask` prints a receipt for each answer and stores it as JSON. A receipt
-shows the trust level, the executed SQL, the evidence rows, and the dbt models
-and column descriptions the agent used. It also shows their tests, lineage,
-source freshness, and dependent dashboards, plus a replay command.
-
-```console
-tabletalk ask revenue "What was recognized revenue in July 2026?"
-tabletalk receipt replay run_5c0b6a582ba84c14
-```
-
-`verified` means that an approved eval matched the question and passed.
-`grounded` means that every hard check passed but no eval covers the question.
-`unverified` means that a check failed. The format is an open specification:
-[`tabletalk.receipt/v1`](docs/spec/receipt-v1.md).
-
-## Score readiness
-
-```console
-tabletalk score --badge .github/badges/agent-ready.json
-```
-
-The score is a fixed rubric over descriptions, tests, sensitive-data flags,
-resolved semantics, the lock, and eval coverage. Each missing point lists its
-fix. See [the rubric](docs/score.md).
-
-`tabletalk fix` turns the fixes it can make with certainty into a patch for your
-dbt project: it flags columns that look sensitive but have no flag, and copies a
-column description from upstream when every upstream description agrees. It
-never invents a description and never edits dbt files itself.
-
-```console
-tabletalk fix --write fix.patch && git apply fix.patch
-```
-
-## Use agents from Claude, Cursor, or any MCP client
-
-```console
-pip install "tabletalk[mcp]"
-tabletalk mcp --project-folder .
-```
-
-The MCP server serves only agents that match `tabletalk.lock.yaml`, and every
-answer includes its receipt. If a dbt change alters an agent's scope, that agent
-stops answering until the change is reviewed and locked. See
-[MCP server](docs/mcp.md).
-
-## Check every dbt pull request
-
-```yaml
-- uses: wtbates99/tabletalk@main
-  with:
-    evals: replay
-```
-
-The action posts one comment with the agent plan and a model-free eval replay.
-See [pull-request checks](docs/ci.md).
-
-## Security and retention
-
-The warehouse identity's permissions are the security boundary. TableTalk adds
-checks in front of it; it does not replace it. Use a role that can only read
-the models in the agents' scope. See the [security model](docs/security-model.md).
-
-What TableTalk enforces:
-
-- **SQL AST guard.** One read-only query statement. Writes, commands, a fixed
-  denylist of functions, and table functions in `FROM` are rejected.
-- **Scope.** Every table must resolve to a dbt resource in the agent's selector
-  scope, checked per CTE and subquery. Every column must exist on that resource.
-  Joins need a condition.
-- **Sensitive columns.** Columns flagged sensitive are rejected anywhere in the
-  query, including through `*`, unless the agent allows them. The returned
-  column names are checked again before rows reach the model, a trace, or MCP.
-- **Row limits.** `LIMIT max_rows` is added, or an integer `LIMIT` above it is
-  lowered.
-- **Scan budget.** On Snowflake, `max_scan_bytes` blocks a query whose
-  estimated scan is over budget. Every query is tagged and has a server-side timeout. See
-  [Snowflake controls](docs/configuration.md#snowflake-cost-and-audit-controls).
-- TableTalk never treats lineage as proof that a join is correct.
-
-Known limitations, none fixed yet:
-
-- The guard uses a function denylist, not an allowlist. Unlisted scalar
-  functions are allowed.
-- There is no connection-level hardening. DuckDB external access is not
-  disabled, and no read-only Snowflake role is created or checked.
-- On DuckDB and SQLite the timeout stops waiting but may not cancel the running
-  query. Not verified.
-- Sensitivity is also guessed from English keywords in
-  `semantic_guard.is_sensitive`. Flag sensitive columns in dbt instead.
-- A computed `LIMIT` such as `limit 10 + 999990` is not capped.
-
-Retention:
-
-- TableTalk does not store credentials in traces, reports, or fingerprints.
-- Inference artifacts hash prompts by default. Set `persist_prompts: true` only
-  when exact raw-prompt retention is acceptable.
-- Traces and reports retain bounded evidence rows. Exact evidence is required
-  for deterministic replay and claim validation.
-- TableTalk does not delete artifacts automatically. The operator must apply a
-  retention policy to `.tabletalk/`.
-
-See the [commerce example](examples/dbt-analytics/README.md), the
-[getting-started guide](docs/getting-started.md), and the
-[research evidence](docs/research.md).
+[Getting started](docs/getting-started.md) ·
+[Agents and monitors](docs/agents-and-monitors.md) ·
+[Configuration](docs/configuration.md) ·
+[Commands](docs/commands.md) ·
+[Evals](docs/evals.md) ·
+[Pull-request checks](docs/ci.md) ·
+[Security model](docs/security-model.md) ·
+[Architecture](docs/architecture.md) ·
+[Design: agents, tools, monitors](docs/design/agents-tools-monitors.md) ·
+[Research](docs/research.md)
 
 ## Development
 
 ```console
 uv sync --locked --all-groups
-uv run pytest -q
-uv run ruff check .
-uv run ruff format --check .
-uv run mypy tabletalk  # strict mode, from pyproject.toml
-uv build
+make check          # ruff, ruff format, mypy --strict, pytest
+make docs           # Sphinx site in docs/_build/html
+make screenshots    # regenerate docs/images from real CLI runs
 ```
 
-The live Ollama smoke test is opt-in. It uses only `gemma4:31b-cloud`:
-
-```console
-TABLETALK_LIVE_OLLAMA=1 uv run pytest -m live_ollama
-```
+See [contributing](docs/contributing.md) and the [security policy](SECURITY.md).
 
 ## License and services
 
-TableTalk is open source under the [Apache License 2.0](LICENSE), including
-for commercial use. Earlier releases keep their earlier license grants. See
+TableTalk is open source under the [Apache License 2.0](LICENSE), including for
+commercial use. Earlier releases keep their earlier license grants; see
 [LICENSE_HISTORY.md](LICENSE_HISTORY.md).
 
-William Bates offers implementation, integration, semantic onboarding, and
-custom eval-suite development for teams adopting data agents on dbt. Contact
-[William Bates](mailto:wbates@palanbates.com).
+William Bates offers implementation, integration, and custom agent and eval
+development for teams adopting data agents on dbt:
+[wbates@palanbates.com](mailto:wbates@palanbates.com).

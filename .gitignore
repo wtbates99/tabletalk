@@ -47,3 +47,8 @@ target/
 examples/dbt-analytics/target/*
 !examples/dbt-analytics/target/manifest.json
 !examples/dbt-analytics/target/catalog.json
+!examples/dbt-operations/target/
+examples/dbt-operations/target/*
+!examples/dbt-operations/target/manifest.json
+!examples/dbt-operations/target/catalog.json
+!examples/dbt-operations/target/run_results.json

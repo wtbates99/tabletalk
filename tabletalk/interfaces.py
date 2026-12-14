@@ -5,6 +5,7 @@ from __future__ import annotations
 import json
 from abc import ABC, abstractmethod
 from collections.abc import Generator
+from dataclasses import dataclass
 from typing import Any
 
 
@@ -92,3 +93,43 @@ class LLMProvider(ABC):
             raise ValueError("Model structured output must be an object")
         validate_structured_value(value, json_schema)
         return value
+
+
+@dataclass(frozen=True)
+class ToolCall:
+    """One function call the model asked for, with its arguments as JSON text."""
+
+    call_id: str
+    name: str
+    arguments: str
+
+
+@dataclass(frozen=True)
+class ModelTurn:
+    """One model response in a tool-calling conversation.
+
+    ``output_items`` are the response's output items as plain mappings. They are sent
+    back as input on the next turn, so a stateless conversation keeps its history.
+    """
+
+    text: str
+    tool_calls: tuple[ToolCall, ...]
+    output_items: tuple[dict[str, Any], ...]
+    input_tokens: int | None = None
+    output_tokens: int | None = None
+
+
+class ToolCallingLLM(ABC):
+    """A model that can call declared tools and finish with schema-conforming JSON."""
+
+    @abstractmethod
+    def respond(
+        self,
+        input_items: list[dict[str, Any]],
+        *,
+        tools: list[dict[str, Any]],
+        json_schema: dict[str, Any],
+        schema_name: str,
+        tool_choice: str = "auto",
+    ) -> ModelTurn:
+        """Return either tool calls or a final JSON text that matches ``json_schema``."""

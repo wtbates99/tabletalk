@@ -1,8 +1,7 @@
 # Security model
 
 This page says exactly what TableTalk enforces, what it does not, and how to
-deploy it so the gaps do not matter. TableTalk is alpha software in maintenance
-mode. Read the [known limitations](#known-limitations) before you point it at
+deploy it so the gaps do not matter. TableTalk is alpha software. Read the [known limitations](#known-limitations) before you point it at
 real data.
 
 ## What TableTalk enforces
@@ -26,6 +25,21 @@ trace, a receipt, or an MCP client.
 These checks are tested offline. `tabletalk/tests/test_sql_guard.py` holds 87
 adversarial cases (42 must-reject, 19 must-accept, and targeted tests). They
 run against sqlglot 30.14 (the lock) and were also run by hand against 30.27.
+
+## Agents, tools, and monitors
+
+Tool-using agents and monitor investigations go through the same guard, with
+these additional controls:
+
+| Control | Where | What it does |
+|---|---|---|
+| Tool scope | `agentic/spec.py`, `agentic/chat.py` | A tool reads exactly one dbt model, which must be in the scope of every agent that lists it. The tool's SQL is validated when it loads and again on every call. |
+| Typed arguments | `agentic/tools.py` | Model-supplied arguments, including each element of an array, are type-checked and become SQL literals in the parsed tree, never interpolated text. An argument such as `L1' or '1'='1` is just a string value (tested). |
+| No model-written SQL by default | `agents.py` | The `sql` tool exists only when an agent sets `sql: true`, and its SQL goes through the full guard and the agent's scope. |
+| Manifest-only built-ins | `agentic/tools.py` | `search_models`, `describe_model`, and `lineage` read the manifest, limited to the agent's scope. They never query the warehouse. |
+| Budgets | `agentic/loop.py` | Tool rounds, tool calls, seconds, and tokens are capped per run. |
+| Claim checks | `agentic/loop.py`, `agentic/monitor.py` | Numbers in claims, causes, and summaries must appear in cited evidence cells. Unsupported causes are dropped, and an unsupported summary is replaced. |
+| Deterministic decisions | `agentic/library.py` | Whether a monitor alerts is decided by arithmetic, never by the model. The model only explains an opened or escalated breach. |
 
 ## What TableTalk does not enforce
 
@@ -61,6 +75,15 @@ None of these are fixed. Each one is described as far as it was checked.
    literal. `limit 10 + 999990` runs unchanged with `max_rows: 10` (checked by
    hand), and nothing caps the rows after execution. Not fixed.
 
+6. **Text in tool results reaches the model.** Rows returned by tools, such as
+   free-text reason codes or notes, are passed to the model, and a row could
+   contain instructions (prompt injection through data). The model can still
+   only call read-only tools within the agent's scope, and invented numbers are
+   caught by the claim check, but misleading prose is not. Do not give agents
+   tools over free-text columns that untrusted people can write.
+7. **Incident state is single-host.** The SQLite incident store is safe across
+   processes on one host only. Not for several hosts or network file systems.
+
 ## Recommended deployment
 
 - **Snowflake:** give TableTalk a dedicated role with `USAGE` on the warehouse,
@@ -75,6 +98,6 @@ None of these are fixed. Each one is described as far as it was checked.
   cannot read other sensitive files, because external file access is not
   disabled.
 - **Everywhere:** flag sensitive columns in dbt rather than relying on the
-  keyword heuristic, and keep `.tabletalk/` (traces, receipts, inference
+  keyword heuristic, and keep `.tabletalk/` (traces, receipts, alerts, inference
   artifacts) on storage with the same access controls as the data itself,
   because traces hold evidence rows.

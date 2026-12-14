@@ -27,6 +27,8 @@
 | `tabletalk score` | Score each agent's readiness (0–100) with the fixes worth the most points. |
 | `tabletalk mcp` | Serve locked agents to MCP clients over stdio. Needs `tabletalk[mcp]`. |
 | `tabletalk doctor` | Validate artifacts, target access, selectors, and eval coverage. |
+| `tabletalk monitor run NAME` | Evaluate one monitor window, update incidents, investigate breaches with the monitor's agent, and publish alerts. |
+| `tabletalk monitor backtest NAME --from TS --to TS` | Replay a monitor's deterministic checks over a range with no model and no publishing. |
 
 `tabletalk propose` accepts `--sql-import`, `--bi-import`, `--history-import`,
 `--answer GAP=VALUE`, and `--infer`.
@@ -38,11 +40,22 @@
 `replay` fails on a cache miss. It never calls a model.
 
 `tabletalk ask` accepts `--cache-policy` and `--format json`. The JSON output is
-the receipt. Receipts are stored in `.tabletalk/receipts/`.
+the receipt. Receipts are stored in `.tabletalk/receipts/`. An agent that lists
+`tools` answers through the tool loop instead; its receipt
+(`tabletalk.agent-run/v1`) is stored in `.tabletalk/runs/agent/`.
+
+`tabletalk monitor run` takes `--window-end` (a window boundary with a UTC
+offset) or `--as-of` (the latest settled window at that time; the default is
+now), and also `--shadow`, `--publish-backfill`, `--cache-policy`, and
+`--format json`. A rerun of the same window returns the stored receipt
+(`tabletalk.monitor-run/v1`, in `.tabletalk/runs/monitor/`) and publishes
+nothing new. Alerts (`tabletalk.alert/v1`) are written to
+`.tabletalk/alerts/<shadow|live>/<route>/`.
 
 Exit code 3 means that one or more eval hard checks failed. Exit code 4 means
 that a resource or approval failed validation. Exit code 5 means that
 `tabletalk plan --check` found drift from `tabletalk.lock.yaml`, or that no lock
 exists. Exit code 6 means that a `--cache-policy replay` run found no
 recording for the current agent configuration; re-record with
-`--cache-policy write-only`. Exit code 1 means that an operational step failed.
+`--cache-policy write-only`. Exit code 7 means that a monitor window has not
+settled yet; retry later. Exit code 1 means that an operational step failed.

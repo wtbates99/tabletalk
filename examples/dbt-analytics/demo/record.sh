@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# shellcheck source-path=SCRIPTDIR
+# shellcheck source-path=SCRIPTDIR/../../../scripts
 # Re-record demo/inference with a live model after an intended agent change.
 # Records from a clean copy, so ignored local dbt output cannot leak into the
 # fingerprint, then replaces the committed recordings. Needs the model in
@@ -11,7 +11,7 @@ example="$(dirname "$here")"
 work="$(mktemp -d)"
 trap 'rm -rf "$work"' EXIT
 
-source "$here/_copy.sh"
+source "$here/../../../scripts/demo_copy.sh"
 copy_example "$example" "$work"
 cd "$work/project"
 rm -rf demo/inference

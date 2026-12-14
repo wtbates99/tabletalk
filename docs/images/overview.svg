@@ -1,0 +1,87 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 960 400" width="960" height="400" role="img" aria-labelledby="title desc">
+  <title id="title">How TableTalk attaches to a dbt project</title>
+  <desc id="desc">dbt artifacts define what each agent may read. Agents answer through named read-only tools behind a SQL guard. Monitors run deterministic checks and ask an agent to investigate only on a breach. Outputs are answer receipts, alerts, and pull-request checks.</desc>
+  <defs>
+    <marker id="arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+      <path d="M0,0 L10,5 L0,10 z" fill="#64748b"/>
+    </marker>
+    <style>
+      text { font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Helvetica, Arial, sans-serif; fill: #0f172a; }
+      .h { font-size: 15px; font-weight: 600; }
+      .s { font-size: 12.5px; fill: #475569; }
+      .k { font-size: 11px; font-weight: 600; letter-spacing: .08em; fill: #64748b; }
+      .m { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 11.5px; fill: #334155; }
+      .edge { stroke: #64748b; stroke-width: 1.6; fill: none; }
+    </style>
+  </defs>
+
+  <rect x="0" y="0" width="960" height="400" rx="14" fill="#f8fafc"/>
+
+  <!-- dbt -->
+  <text x="40" y="44" class="k">YOUR DBT PROJECT</text>
+  <rect x="32" y="60" width="216" height="296" rx="10" fill="#ffffff" stroke="#cbd5e1"/>
+  <text x="52" y="92" class="h">Source of truth</text>
+  <text x="52" y="122" class="m">manifest.json</text>
+  <text x="52" y="142" class="s">models, columns, lineage</text>
+  <text x="52" y="172" class="m">exposures</text>
+  <text x="52" y="192" class="s">what each application uses</text>
+  <text x="52" y="222" class="m">catalog · run_results</text>
+  <text x="52" y="242" class="s">types, test status</text>
+  <text x="52" y="272" class="m">descriptions · owners</text>
+  <text x="52" y="292" class="s">meaning, never copied</text>
+  <text x="52" y="332" class="s">DuckDB · Snowflake</text>
+
+  <!-- TableTalk -->
+  <text x="300" y="44" class="k">TABLETALK</text>
+  <rect x="292" y="60" width="376" height="296" rx="10" fill="#eef2ff" stroke="#a5b4fc"/>
+
+  <rect x="312" y="80" width="160" height="92" rx="8" fill="#ffffff" stroke="#c7d2fe"/>
+  <text x="328" y="106" class="h">Agent</text>
+  <text x="328" y="128" class="s">directive + exposure</text>
+  <text x="328" y="146" class="s">scope, can / cannot yet</text>
+
+  <rect x="488" y="80" width="160" height="92" rx="8" fill="#ffffff" stroke="#c7d2fe"/>
+  <text x="504" y="106" class="h">Tools</text>
+  <text x="504" y="128" class="s">named, parameterized,</text>
+  <text x="504" y="146" class="s">read-only SQL</text>
+
+  <rect x="312" y="190" width="160" height="92" rx="8" fill="#ffffff" stroke="#c7d2fe"/>
+  <text x="328" y="216" class="h">Monitors</text>
+  <text x="328" y="238" class="s">deterministic checks;</text>
+  <text x="328" y="256" class="s">model only on a breach</text>
+
+  <rect x="488" y="190" width="160" height="92" rx="8" fill="#ffffff" stroke="#c7d2fe"/>
+  <text x="504" y="216" class="h">Guard</text>
+  <text x="504" y="238" class="s">SQL AST · scope · rows</text>
+  <text x="504" y="256" class="s">scan budget · claims</text>
+
+  <path class="edge" d="M472 126 H486" marker-end="url(#arrow)"/>
+  <path class="edge" d="M392 190 V174" marker-end="url(#arrow)"/>
+  <text x="400" y="186" class="s" font-size="11">breach → investigate</text>
+  <path class="edge" d="M568 172 V188" marker-end="url(#arrow)"/>
+
+  <text x="312" y="314" class="s">lock / plan bind agents to the manifest</text>
+  <text x="312" y="334" class="s">every model turn recorded; replay offline</text>
+
+  <!-- outputs -->
+  <text x="720" y="44" class="k">WHAT YOU GET</text>
+  <rect x="712" y="60" width="216" height="88" rx="10" fill="#ffffff" stroke="#cbd5e1"/>
+  <text x="732" y="90" class="h">Answers with receipts</text>
+  <text x="732" y="112" class="s">SQL, rows, dbt context,</text>
+  <text x="732" y="130" class="s">checked claims, replay</text>
+
+  <rect x="712" y="164" width="216" height="88" rx="10" fill="#ffffff" stroke="#cbd5e1"/>
+  <text x="732" y="194" class="h">Investigated alerts</text>
+  <text x="732" y="216" class="s">numbers + likely cause,</text>
+  <text x="732" y="234" class="s">incidents, shadow mode</text>
+
+  <rect x="712" y="268" width="216" height="88" rx="10" fill="#ffffff" stroke="#cbd5e1"/>
+  <text x="732" y="298" class="h">Pull-request checks</text>
+  <text x="732" y="320" class="s">scope drift and evals</text>
+  <text x="732" y="338" class="s">at risk, before merge</text>
+
+  <path class="edge" d="M248 208 H290" marker-end="url(#arrow)"/>
+  <path class="edge" d="M668 104 H710" marker-end="url(#arrow)"/>
+  <path class="edge" d="M668 208 H710" marker-end="url(#arrow)"/>
+  <path class="edge" d="M668 312 H710" marker-end="url(#arrow)"/>
+</svg>

@@ -581,8 +581,16 @@ class Manifest:
         if not isinstance(selector, str) or ":" not in selector:
             raise ManifestError(f"Invalid dbt selector '{selector}'. Expected type:value.")
         kind, value = (part.strip() for part in selector.split(":", 1))
-        if kind not in {"group", "tag", "model", "source", "path", "package"} or not value:
+        kinds = {"group", "tag", "model", "source", "path", "package", "exposure"}
+        if kind not in kinds or not value:
             raise ManifestError(f"Unsupported dbt selector '{selector}'")
+        if kind == "exposure":
+            exposure = next(
+                (item for item in self.exposures if value in {item.name, item.unique_id}), None
+            )
+            if exposure is None:
+                raise ManifestError(f"dbt exposure '{value}' was not found in the manifest")
+            return {uid for uid in exposure.parents if uid in self._queryable}
         result: set[str] = set()
         for node in self.queryable_nodes:
             if node.resource_type == "source" and kind != "source":

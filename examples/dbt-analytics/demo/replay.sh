@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# shellcheck source-path=SCRIPTDIR
+# shellcheck source-path=SCRIPTDIR/../../../scripts
 # Replay a recorded eval run with no model call. demo/inference holds real
 # gemma4:31b-cloud artifacts; strict replay fails on any fingerprint miss, so a
 # pass proves the agent, manifest, semantics, prompt, and warehouse identity are
@@ -14,7 +14,7 @@ trap 'rm -rf "$work"' EXIT
 step() { printf '\n\033[1m▸ %s\033[0m\n' "$*"; }
 quiet() { "$@" >"$work/log" 2>&1 || { cat "$work/log"; exit 1; }; }
 
-source "$here/_copy.sh"
+source "$here/../../../scripts/demo_copy.sh"
 copy_example "$example" "$work"
 cd "$work/project"
 

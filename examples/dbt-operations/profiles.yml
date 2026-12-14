@@ -1,0 +1,8 @@
+operations:
+  target: dev
+  outputs:
+    dev:
+      type: duckdb
+      path: operations.duckdb
+      schema: main
+      threads: 1

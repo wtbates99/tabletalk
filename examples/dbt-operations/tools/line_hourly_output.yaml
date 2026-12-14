@@ -1,0 +1,22 @@
+schema_version: tabletalk.tool/v1
+name: line_hourly_output
+description: >
+  Good and scrap units per reporting hour for one production line in a time range.
+  produced_at is the middle of the reporting hour in UTC.
+model: fct_line_output
+parameters:
+  line_id:
+    type: string
+    description: Production line identifier, for example L1.
+  start:
+    type: timestamp
+    description: Range start in UTC, inclusive.
+  end:
+    type: timestamp
+    description: Range end in UTC, exclusive.
+sql: |
+  select line_id, produced_at, units_good, units_scrap
+  from fct_line_output
+  where line_id = :line_id and produced_at >= :start and produced_at < :end
+  order by produced_at
+max_rows: 200

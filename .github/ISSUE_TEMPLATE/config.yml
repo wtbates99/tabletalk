@@ -1,0 +1,5 @@
+blank_issues_enabled: true
+contact_links:
+  - name: Report a security vulnerability
+    url: https://github.com/wtbates99/tabletalk/blob/main/SECURITY.md
+    about: Please report vulnerabilities privately, not as an issue.

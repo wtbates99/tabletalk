@@ -1,23 +1,23 @@
 # Contributing
 
-## Maintenance mode
+## What to contribute
 
-TableTalk is in maintenance mode. There is no active feature development, and
-responses are slow: expect days to weeks.
+Issues and pull requests are welcome. The most useful contributions:
 
-Pull requests that will be reviewed:
-
-- Security fixes, especially to the SQL guard. A failing test that reproduces
-  the bypass is the most useful part. Private vulnerability reporting is not
-  enabled on the repository, so open an issue that describes the class of
-  bypass without a working query, and ask for a private channel.
-- Bug fixes with a test that fails before the fix.
-- Compatibility fixes for new versions of dbt, sqlglot, DuckDB, or the
+- **Security fixes**, especially to the SQL guard. A failing test that
+  reproduces the bypass is the most useful part. See the
+  [security policy](https://github.com/wtbates99/tabletalk/blob/main/SECURITY.md)
+  for how to report one privately.
+- **Bug fixes** with a test that fails before the fix.
+- **Compatibility fixes** for new versions of dbt, sqlglot, DuckDB, or the
   Snowflake connector.
-- Corrections to the documentation.
+- **Verification reports.** Several paths are not verified against real
+  services yet (see the README's Status section). A report of a run against a
+  real Snowflake account or a live model is valuable even without a code change.
+- **Documentation fixes.**
 
-New features, new adapters, and large refactors will probably not be reviewed.
-Open an issue first if you are unsure.
+Open an issue before large features, new adapters, or refactors, so the design
+can be agreed first.
 
 ## Development
 
@@ -25,14 +25,17 @@ TableTalk requires Python 3.11+ and uses `uv`:
 
 ```console
 uv sync --locked --all-groups
-uv run pytest -q
-uv run ruff check .
-uv run mypy --strict tabletalk scripts
-uv run ruff format --check .
+make check          # ruff, ruff format, mypy --strict, pytest
+make docs           # the documentation site, warnings as errors
 ```
 
-The acceptance fixture is a real dbt project under `examples/dbt-analytics`. When its dbt resources
-change, regenerate the checked-in artifact instead of hand-editing it:
+If you change terminal output, run `make screenshots` and commit the updated
+images in `docs/images/`. They are rendered from real CLI runs, never edited by
+hand.
+
+The acceptance fixtures are real dbt projects under `examples/`. When their dbt
+resources change, regenerate the checked-in artifacts instead of hand-editing
+them. For `examples/dbt-analytics`:
 
 ```console
 cd examples/dbt-analytics
@@ -46,7 +49,10 @@ Keep these boundaries intact:
 
 - Manifest selection is the only source of query scope.
 - Database introspection must not add resources.
-- All live and eval questions use `Runtime.answer`.
+- All live and eval questions use `Runtime.answer`; every tool-using agent and
+  investigation uses the one agent loop.
+- Monitors decide outcomes deterministically. A model is called only for an
+  opened or escalated breach.
 - Parsed SQL defines actual model and column use.
 - Result comparison is the hard correctness gate.
 - Persisted records are observability evidence. They are not deployment authorization.
