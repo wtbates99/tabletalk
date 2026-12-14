@@ -1,5 +1,44 @@
 # Changelog
 
+## 0.9.0 (2026-12-14)
+
+### Added
+
+- **`tabletalk catalog`.** Builds `catalog.json` from the warehouse's
+  information schema (column names, types, and positions only) for dbt setups
+  that write none, such as dbt Fusion. On the examples it matches the catalog
+  `dbt docs generate` writes. It never replaces a dbt-written catalog unless
+  forced.
+- **dbt Fusion support, tested.** A manifest from dbt Fusion 2.0 reads the same
+  as dbt-core's: resources, lineage, tests, exposures, sensitivity, selectors,
+  and SQL guard results. A Fusion build plus `tabletalk catalog` gives the same
+  monitor backtest as dbt-core on the operations example.
+- **Tools that join models.** `models: [a, b]` instead of `model:` lets one
+  tool's SQL read several dbt models; every one must be in the agent's scope.
+- **Agent `prefetch`.** Tool calls made before the model's first turn, with
+  arguments from literals, `$now`, `$today`, or `$context.<name>` supplied with
+  the question (`ask(..., context=...)`, `tabletalk ask --context NAME=VALUE`).
+- **Conversations.** `ask(..., history=[...])` and
+  `tabletalk ask --follow-up RUN_ID` continue a conversation. Earlier answers are
+  context, not evidence; receipts store `history` and `context`.
+- **Evals for tool agents.** `tabletalk.agent-eval/v1` suites check trust, tools
+  called, answer text, and evidence values. `tabletalk eval run` runs them with
+  the same reports, and `tabletalk doctor` counts them toward eval coverage.
+
+### Changed
+
+- **`lineage` built-in.** Returns the full upstream and downstream chain with
+  distances, and every exposure the model feeds through downstream models.
+
+### Fixed
+
+- **SQL guard false positive.** An unqualified column in a CTE that reads
+  another CTE was rejected as "ambiguous across selected dbt resources". Only
+  relations in a query's own `FROM`/`JOIN` now own its unqualified columns.
+- **`tabletalk migrate`** failed on agents defined by `exposure` without
+  `select`, and on agent eval files.
+- A dbt Fusion seed reports its materialization as `seed`, as dbt-core does.
+
 ## 0.8.0 (2026-12-14)
 
 ### Added

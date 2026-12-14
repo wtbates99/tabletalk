@@ -40,6 +40,11 @@ cases:
 Case categories are regression, capability, safety, ambiguity, and refusal.
 Suite categories are regression and capability.
 
+Agents with tools use a different suite format, `tabletalk.agent-eval/v1`,
+which checks the answer receipt: trust, tools called, answer text, and evidence
+values. See [Evals for tool agents](agents-and-monitors.md#evals-for-tool-agents).
+Both kinds run with `tabletalk eval run` and share the reports below.
+
 ## Hard checks
 
 Hard checks cover read-only execution, SQL scope, resource and column use,

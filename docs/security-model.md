@@ -22,8 +22,8 @@ trace, a receipt, or an MCP client.
 | Timeout and tag | `connections.py`, `providers/snowflake_provider.py` | On Snowflake, each query sets `STATEMENT_TIMEOUT_IN_SECONDS` and a `QUERY_TAG`. On DuckDB and SQLite, the timeout is only a client-side wait (see below). |
 | Read-only open | `connections.py` | DuckDB and SQLite files from the dbt profile are opened read-only. |
 
-These checks are tested offline. `tabletalk/tests/test_sql_guard.py` holds 87
-adversarial cases (42 must-reject, 19 must-accept, and targeted tests). They
+These checks are tested offline. `tabletalk/tests/test_sql_guard.py` holds 93
+adversarial cases (46 must-reject, 21 must-accept, and targeted tests). They
 run against sqlglot 30.14 (the lock) and were also run by hand against 30.27.
 
 ## Agents, tools, and monitors
@@ -33,13 +33,15 @@ these additional controls:
 
 | Control | Where | What it does |
 |---|---|---|
-| Tool scope | `agentic/spec.py`, `agentic/chat.py` | A tool reads exactly one dbt model, which must be in the scope of every agent that lists it. The tool's SQL is validated when it loads and again on every call. |
+| Tool scope | `agentic/spec.py`, `agentic/chat.py` | A tool reads only the dbt models it lists (`model` or `models`), and every one must be in the scope of each agent that lists the tool. The tool's SQL is validated when it loads and again on every call. |
+| Prefetch | `agents.py`, `agentic/chat.py` | Prefetch calls run the agent's own tools, with the same typed arguments and guard. `$context` values from the caller are tool arguments, so they become literals too. |
 | Typed arguments | `agentic/tools.py` | Model-supplied arguments, including each element of an array, are type-checked and become SQL literals in the parsed tree, never interpolated text. An argument such as `L1' or '1'='1` is just a string value (tested). |
 | No model-written SQL by default | `agents.py` | The `sql` tool exists only when an agent sets `sql: true`, and its SQL goes through the full guard and the agent's scope. |
 | Manifest-only built-ins | `agentic/tools.py` | `search_models`, `describe_model`, and `lineage` read the manifest, limited to the agent's scope. They never query the warehouse. |
 | Budgets | `agentic/loop.py` | Tool rounds, tool calls, seconds, and tokens are capped per run. |
 | Claim checks | `agentic/loop.py`, `agentic/monitor.py` | Numbers in claims, causes, and summaries must appear in cited evidence cells. Unsupported causes are dropped, and an unsupported summary is replaced. |
 | Deterministic decisions | `agentic/library.py` | Whether a monitor alerts is decided by arithmetic, never by the model. The model only explains an opened or escalated breach. |
+| Catalog builder | `catalog.py` | `tabletalk catalog` reads `information_schema.columns` only, filtered by schema names from the manifest as string literals. It reads no table data and does not overwrite a `catalog.json` that dbt wrote unless forced. |
 
 ## What TableTalk does not enforce
 

@@ -9,6 +9,7 @@ from types import SimpleNamespace
 from typing import Any
 
 import pytest
+import yaml
 
 from tabletalk.agentic import library
 from tabletalk.agentic.alerts import AlertMessage, LocalPublisher, MonitorRef, WindowRef
@@ -125,6 +126,45 @@ def test_array_parameter_binds_one_literal_per_value(tmp_path: Path) -> None:
     outside = {**LINES_TOOL, "sql": "select * from fct_downtime_events where line_id = :line_ids"}
     with pytest.raises(SpecError, match=r"must be used as column IN \(:line_ids\)"):
         ResolvedTool(load_tool(write(tmp_path, "bad.yaml", outside)), manifest, dialect="duckdb")
+
+
+JOIN_TOOL = {
+    **TOOL,
+    "name": "output_with_downtime",
+    "model": None,
+    "models": ["fct_line_output", "fct_downtime_events"],
+    "sql": "select o.produced_at, o.units_good, d.reason_code from fct_line_output o "
+    "left join fct_downtime_events d on d.line_id = o.line_id "
+    "and d.started_at < o.produced_at + interval 1 hour and d.ended_at > o.produced_at "
+    "where o.line_id = :line_id",
+}
+
+
+@pytest.mark.parametrize(
+    ("change", "message"),
+    [
+        ({"model": "fct_downtime_events"}, "not both"),
+        ({"models": []}, "set model"),
+        ({"models": ["fct_line_output", "fct_line_output"]}, "twice"),
+    ],
+)
+def test_models_spec_errors(tmp_path: Path, change: dict[str, Any], message: str) -> None:
+    with pytest.raises(SpecError, match=message):
+        load_tool(write(tmp_path, "tool.yaml", {**JOIN_TOOL, **change}))
+
+
+def test_a_tool_can_join_several_models_but_only_those_it_lists(tmp_path: Path) -> None:
+    from tabletalk.agentic.spec import ResolvedTool
+
+    manifest = Manifest.load(EXAMPLE / "target" / "manifest.json")
+    tool = ResolvedTool(
+        load_tool(write(tmp_path, "tool.yaml", JOIN_TOOL)), manifest, dialect="duckdb"
+    )
+    assert [node.name for node in tool.nodes] == ["fct_line_output", "fct_downtime_events"]
+
+    unlisted = {**JOIN_TOOL, "models": ["fct_line_output"]}
+    with pytest.raises(SpecError, match="fct_downtime_events"):
+        ResolvedTool(load_tool(write(tmp_path, "bad.yaml", unlisted)), manifest, dialect="duckdb")
 
 
 def test_monitor_rejects_unknown_column(tmp_path: Path) -> None:
@@ -550,3 +590,87 @@ def test_json_value_never_produces_invalid_json() -> None:
     values = [float("nan"), float("inf"), Decimal("NaN"), Decimal("1.5"), Decimal("2"), 3]
     assert [json_value(item) for item in values] == [None, None, None, 1.5, 2, 3]
     json.loads(json.dumps([json_value(item) for item in values], allow_nan=False))
+
+
+AGENT = {
+    "schema_version": "tabletalk.agent/v1",
+    "name": "line-leader",
+    "description": "Lines.",
+    "exposure": "line_output_board",
+    "tools": ["line_downtime"],
+}
+
+
+@pytest.mark.parametrize(
+    ("prefetch", "message"),
+    [
+        ([{"tool": "line_hourly_output"}], "must be one of the agent's tools"),
+        ([{"tool": "line_downtime", "args": {"line_id": "$yesterday"}}], "is not \\$now"),
+        ([{"tool": "line_downtime", "args": {"line_id": ["L1"]}}], "string, number"),
+        ([{"tool": "line_downtime", "when": "always"}], "mapping with tool"),
+        ({"tool": "line_downtime"}, "must be a list"),
+    ],
+)
+def test_agent_prefetch_errors(tmp_path: Path, prefetch: Any, message: str) -> None:
+    from tabletalk.agents import Agent, AgentError
+
+    with pytest.raises(AgentError, match=message):
+        Agent.load(write(tmp_path, "agent.yaml", {**AGENT, "prefetch": prefetch}))
+
+
+def test_agent_prefetch_round_trips_and_changes_the_digest(tmp_path: Path) -> None:
+    from tabletalk.agents import Agent
+
+    plain = Agent.load(write(tmp_path, "a.yaml", AGENT))
+    call = {"tool": "line_downtime", "args": {"line_id": "$context.line_id", "start": "$today"}}
+    with_prefetch = Agent.load(write(tmp_path, "b.yaml", {**AGENT, "prefetch": [call]}))
+    assert with_prefetch.prefetch[0].context_names == {"line_id"}
+    assert "prefetch" not in plain.dump()
+    assert with_prefetch.digest != plain.digest
+    reloaded = Agent.load(write(tmp_path, "c.yaml", yaml.safe_load(with_prefetch.dump())))
+    assert reloaded.prefetch == with_prefetch.prefetch
+
+
+def test_cli_context_values_read_as_yaml_scalars() -> None:
+    import click
+
+    from tabletalk.cli import _context_values
+
+    assert _context_values(("line_id=L1", "days=35", "on=true", "note=")) == {
+        "line_id": "L1",
+        "days": 35,
+        "on": True,
+        "note": "",
+    }
+    assert _context_values(("ids=[1, 2]",)) == {"ids": "[1, 2]"}
+    with pytest.raises(click.UsageError):
+        _context_values(("no-equals",))
+
+
+def test_lineage_walks_the_whole_chain_and_finds_exposures_downstream(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    from tabletalk.agentic import tools as toolkit
+
+    analytics = Path(__file__).resolve().parents[2] / "examples" / "dbt-analytics"
+    manifest = Manifest.load(analytics / "target" / "manifest.json")
+    scope = tuple(manifest.nodes.values())
+
+    staging = toolkit.lineage(manifest, scope, "stg_orders")
+    assert {"unique_id": "model.analytics.fct_orders", "distance": 1} in staging["downstream"]
+    assert {
+        "unique_id": "exposure.analytics.weekly_revenue",
+        "distance": 2,
+    } in staging["downstream"]
+    assert staging["exposures"] == ["weekly_revenue"]  # fed through fct_orders
+    assert not any(item["unique_id"].startswith("test.") for item in staging["downstream"])
+
+    mart = toolkit.lineage(manifest, scope, "fct_orders")
+    assert mart["upstream"] == [
+        {"unique_id": "model.analytics.stg_orders", "distance": 1},
+        {"unique_id": "source.analytics.raw.orders", "distance": 2},
+    ]
+    assert mart["truncated"] is False
+
+    monkeypatch.setattr(toolkit, "LINEAGE_LIMIT", 1)
+    assert toolkit.lineage(manifest, scope, "fct_orders")["truncated"] is True

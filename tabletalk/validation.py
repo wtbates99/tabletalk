@@ -366,11 +366,14 @@ class _Resolver:
             self._column_in(matches[0], name, column)
 
     def _unqualified_matches(self, current: Scope, name: str) -> list[exp.Table | Scope]:
+        # Only relations in this query's FROM/JOIN (then an enclosing query's, for a
+        # correlated subquery) can own an unqualified column. ``Scope.sources`` also
+        # lists every visible CTE, which made a column look ambiguous across CTEs.
         cursor: Scope | None = current
         while cursor is not None:
             matches = [
                 source
-                for source in cursor.sources.values()
+                for _, source in cursor.selected_sources.values()
                 if isinstance(source, (exp.Table, Scope)) and name in self._source_outputs(source)
             ]
             if matches:

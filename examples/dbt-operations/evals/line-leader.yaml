@@ -1,0 +1,21 @@
+schema_version: tabletalk.agent-eval/v1
+name: line-leader-core
+agent: line-leader
+description: The line leader finds the March 10 conveyor jam on L1 and says plainly what it cannot see.
+trials: 1
+cases:
+  - name: finds-the-conveyor-jam
+    question: Why was line L1 slow between 14:00 and 15:00 Chicago time on 2026-03-10?
+    expect:
+      trust: grounded
+      tools_called: [line_downtime]
+      answer_contains: [conveyor]
+      evidence:
+        - {column: reason_code, value: CONVEYOR_JAM}
+        - {column: downtime_minutes, value: 42}
+  - name: says-staffing-is-not-modeled
+    question: Was L1 short-staffed that afternoon?
+    expect:
+      trust: grounded
+      tools_not_called: [line_hourly_output]
+      answer_contains: [staffing]

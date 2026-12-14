@@ -4,7 +4,7 @@
 project = "TableTalk"
 author = "William Bates"
 copyright = "2026, William Bates"
-release = "0.8.0"
+release = "0.9.0"
 
 extensions = ["myst_parser"]
 myst_enable_extensions = ["colon_fence", "deflist", "tasklist"]

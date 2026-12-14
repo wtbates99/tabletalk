@@ -7,7 +7,13 @@ from typing import Any
 
 import yaml
 
-from tabletalk.schemas import AGENT_SCHEMA, EVAL_SCHEMA, PROJECT_SCHEMA, SEMANTIC_SCHEMA
+from tabletalk.schemas import (
+    AGENT_EVAL_SCHEMA,
+    AGENT_SCHEMA,
+    EVAL_SCHEMA,
+    PROJECT_SCHEMA,
+    SEMANTIC_SCHEMA,
+)
 
 
 class MigrationError(ValueError):
@@ -21,9 +27,11 @@ def _schema_for(path: Path, payload: dict[str, Any]) -> str:
         return PROJECT_SCHEMA
     if "statements" in payload:
         return SEMANTIC_SCHEMA
+    if payload.get("schema_version") == AGENT_EVAL_SCHEMA:  # added at v1; nothing to migrate
+        return AGENT_EVAL_SCHEMA
     if "cases" in payload and "agent" in payload:
         return EVAL_SCHEMA
-    if "select" in payload and "name" in payload:
+    if ("select" in payload or "exposure" in payload) and "name" in payload:
         if "relations" in payload or "connection" in payload:
             raise MigrationError(
                 f"{path} uses the removed pre-dbt agent format. Create a new proposal."

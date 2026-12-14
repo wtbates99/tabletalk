@@ -36,6 +36,7 @@ from tabletalk.evals import (
     EvalSuite,
     ResultExpectation,
     SuiteResult,
+    is_agent_eval,
     load_eval_suite,
     suite_result_from_dict,
 )
@@ -325,6 +326,8 @@ def _run_approved_evals(project: Project, paths: tuple[Path, ...]) -> bool:
     eval_paths = tuple(path for path in paths if path.parent == project.evals_directory)
     passed = True
     for path in eval_paths:
+        if is_agent_eval(path):
+            continue
         try:
             suite = load_eval_suite(path)
             runtime = project.runtime(suite.agent, cache_policy=CachePolicy.NORMAL)
@@ -958,6 +961,18 @@ def eval_create(
     starter_cases: bool,
 ) -> None:
     project = _project(project_folder)
+    try:
+        uses_tools = project.agent(agent_name).uses_tools
+    except ValueError:
+        uses_tools = False  # the runtime below reports a missing agent
+    if uses_tools:
+        _fail(
+            ValueError(
+                f"Agent {agent_name} uses tools. Write its evals as tabletalk.agent-eval/v1 "
+                "cases (see docs/agents-and-monitors.md, 'Evals for tool agents')."
+            ),
+            EXIT_VALIDATION_FAILURE,
+        )
     question = question or click.prompt("Representative business question")
 
     def approve_sql(interpretation: TraceInterpretation, generated: str, executed: str) -> None:
@@ -1151,20 +1166,34 @@ def eval_run(
             if not baseline_path.is_file():
                 baseline_path = project.root / "baselines" / f"{baseline}.json"
             approved_baseline = BaselineRecord.load(baseline_path)
+        from tabletalk.agentic.evals import load_agent_eval, run_agent_suite
+
         tasks: list[tuple[Path, int, int]] = []
         for path in paths:
-            suite = load_eval_suite(path)
-            if agent_name and suite.agent != agent_name:
+            loaded = load_agent_eval(path) if is_agent_eval(path) else load_eval_suite(path)
+            if agent_name and loaded.agent != agent_name:
                 continue
-            if case_name and all(case.name != case_name for case in suite.cases):
+            if case_name and all(case.name != case_name for case in loaded.cases):
                 continue
-            suites[suite.name] = suite.cases
-            trial_count = trials or suite.trials
+            if isinstance(loaded, EvalSuite):  # failure diagnoses cover SQL evals
+                suites[loaded.name] = loaded.cases
+            trial_count = trials or loaded.trials
             for trial in range(1, trial_count + 1):
                 tasks.append((path, trial, trial_count))
 
         def run_trial(task: tuple[Path, int, int]) -> SuiteResult:
             path, trial, trial_count = task
+            if is_agent_eval(path):
+                result = run_agent_suite(
+                    project,
+                    load_agent_eval(path),
+                    case_name=case_name,
+                    trial=trial,
+                    trials=trial_count,
+                    cache_policy=CachePolicy(cache_policy),
+                )
+                _persist_eval_result(project, result)
+                return result
             suite = load_eval_suite(path)
             runtime = project.runtime(
                 suite.agent,
@@ -1371,12 +1400,26 @@ def baseline_show(name: str, project_folder: str, output_format: str) -> None:
     type=click.Choice([item.value for item in CachePolicy]),
     help="Override inference.cache_policy; 'replay' answers from recorded inference only.",
 )
+@click.option(
+    "--context",
+    "context_items",
+    multiple=True,
+    metavar="NAME=VALUE",
+    help="Fill a $context.NAME prefetch argument (tool agents). Repeatable.",
+)
+@click.option(
+    "--follow-up",
+    metavar="RUN_ID",
+    help="Continue the conversation of a stored agent run (tool agents).",
+)
 def ask(
     agent_name: str,
     question: tuple[str, ...],
     project_folder: str,
     output_format: str,
     cache_policy: str | None,
+    context_items: tuple[str, ...],
+    follow_up: str | None,
 ) -> None:
     """Ask an agent and print the answer receipt (tabletalk.receipt/v1)."""
     project = _project(project_folder)
@@ -1387,8 +1430,18 @@ def ask(
     except Exception as exc:
         _fail(exc)
     if uses_tools:
-        _ask_tool_agent(project, agent_name, question_text, policy, output_format)
+        _ask_tool_agent(
+            project,
+            agent_name,
+            question_text,
+            policy,
+            output_format,
+            context=_context_values(context_items),
+            follow_up=follow_up,
+        )
         return
+    if context_items or follow_up:
+        raise click.UsageError("--context and --follow-up apply to agents with tools")
     try:
         trace = project.answer(agent_name, question_text, cache_policy=policy)
         receipt = project.receipt(trace)
@@ -1404,17 +1457,44 @@ def ask(
         raise click.exceptions.Exit(EXIT_VALIDATION_FAILURE)
 
 
+def _context_values(items: tuple[str, ...]) -> dict[str, Any]:
+    """Parse NAME=VALUE pairs; a value reads as YAML, so 35 is a number and L1 a string."""
+    values: dict[str, Any] = {}
+    for item in items:
+        name, separator, raw = item.partition("=")
+        if not separator or re.fullmatch(r"[A-Za-z_][A-Za-z0-9_]*", name) is None:
+            raise click.UsageError(f"--context expects NAME=VALUE, got '{item}'")
+        value = yaml.safe_load(raw) if raw else ""
+        if not isinstance(value, (str, int, float, bool)):
+            value = raw
+        values[name] = value
+    return values
+
+
 def _ask_tool_agent(
     project: Project,
     agent_name: str,
     question: str,
     policy: CachePolicy | None,
     output_format: str,
+    *,
+    context: dict[str, Any],
+    follow_up: str | None,
 ) -> None:
     from tabletalk.agentic.chat import ask as ask_agent
+    from tabletalk.agentic.chat import follow_up_history, load_run
 
     try:
-        receipt = ask_agent(project, agent_name, question, cache_policy=policy)
+        history = None
+        if follow_up:
+            previous = load_run(project, follow_up)
+            if previous.agent != agent_name:
+                raise ValueError(f"{follow_up} was answered by agent {previous.agent}")
+            history = follow_up_history(previous)
+            context = {**previous.context, **context}
+        receipt = ask_agent(
+            project, agent_name, question, cache_policy=policy, history=history, context=context
+        )
     except ReplayMissError as exc:
         _fail(exc, EXIT_REPLAY_MISS)
     except Exception as exc:
@@ -1566,6 +1646,43 @@ def mcp(project_folder: str, cache_policy: str | None) -> None:
 
 @cli.command()
 @click.option("--project-folder", default=".", type=click.Path(file_okay=False))
+@click.option(
+    "--output",
+    type=click.Path(dir_okay=False),
+    help="Where to write it (default: the configured dbt.catalog path).",
+)
+@click.option("--force", is_flag=True, help="Replace a catalog.json that dbt generated.")
+def catalog(project_folder: str, output: str | None, force: bool) -> None:
+    """Build catalog.json from the warehouse's information schema.
+
+    For dbt setups that do not write catalog.json (such as the dbt Fusion CLI).
+    Reads column names and types only, never table data.
+    """
+    from tabletalk.catalog import CatalogError, build_catalog, write_catalog
+
+    project = Project.load(project_folder)
+    path = Path(output).expanduser().resolve() if output else project.catalog_path
+    try:
+        result, missing = build_catalog(project.manifest, project.connection())
+        write_catalog(result, path, force=force)
+    except CatalogError as exc:
+        raise click.ClickException(str(exc)) from exc
+    found = len(result["nodes"]) + len(result["sources"])
+    console.print(f"Wrote {path} with columns for {found} relations.", highlight=False)
+    if missing:
+        console.print(
+            f"[yellow]{len(missing)} relations in the manifest were not found in the "
+            "warehouse (not built, or no access):[/yellow]",
+            highlight=False,
+        )
+        for node in missing[:20]:
+            console.print(f"  {node.unique_id}", highlight=False, markup=False)
+        if len(missing) > 20:
+            console.print(f"  ... and {len(missing) - 20} more", highlight=False)
+
+
+@cli.command()
+@click.option("--project-folder", default=".", type=click.Path(file_okay=False))
 @click.option("--connect/--no-connect", default=True)
 def doctor(project_folder: str, connect: bool) -> None:
     """Validate artifacts, adapter connectivity, selectors, metadata, and eval coverage."""
@@ -1589,7 +1706,7 @@ def doctor(project_folder: str, connect: bool) -> None:
                 project.manifest.catalog_digest is not None,
                 f"{physical_columns} physical column types"
                 if project.manifest.catalog_digest
-                else "missing. Run 'dbt docs generate'.",
+                else "missing. Run 'dbt docs generate', or 'tabletalk catalog' on dbt Fusion.",
             )
         )
         manifest_mtime = project.manifest.path.stat().st_mtime
@@ -1643,6 +1760,14 @@ def doctor(project_folder: str, connect: bool) -> None:
             *project.evals_directory.glob("*.yaml"),
             *project.evals_directory.glob("*.yml"),
         ):
+            if is_agent_eval(path):
+                from tabletalk.agentic.evals import load_agent_eval
+
+                agent_suite = load_agent_eval(path)
+                coverage_counts[agent_suite.agent] = (
+                    coverage_counts.get(agent_suite.agent, 0) + agent_suite.verifying_cases
+                )
+                continue
             suite = load_eval_suite(path)
             count = sum(
                 case.expected_outcome == "answer" and case.verifies_result for case in suite.cases

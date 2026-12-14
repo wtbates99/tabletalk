@@ -285,7 +285,7 @@ class AgentLoop:
         else:
             return {"status": "unknown", "error": f"Tool '{call.name}' is not available"}
         run = self.add_evidence(run, source=f"tool:{call.name}")
-        return _tool_output(run)
+        return tool_output(run)
 
     def run(
         self,
@@ -367,7 +367,7 @@ class AgentLoop:
         )
 
 
-def _tool_output(run: ToolRun) -> dict[str, Any]:
+def tool_output(run: ToolRun) -> dict[str, Any]:
     if run.status != "ok":
         return {
             "status": "unknown",

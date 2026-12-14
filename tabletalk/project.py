@@ -46,9 +46,11 @@ class Project:
             path = Path(str(configured)).expanduser()
             return path if path.is_absolute() else self.dbt_project_dir / path
 
+        # Where catalog.json is read from, and where `tabletalk catalog` writes it.
+        self.catalog_path = optional_artifact("catalog") or manifest_path.with_name("catalog.json")
         self.manifest = Manifest.load(
             manifest_path,
-            catalog_path=optional_artifact("catalog"),
+            catalog_path=self.catalog_path,
             run_results_path=optional_artifact("run_results"),
             sources_path=optional_artifact("sources"),
         )
@@ -108,10 +110,10 @@ class Project:
 
     def eval_suites(self) -> list[EvalSuite]:
         """Load every eval suite in the project's evals directory, sorted by path."""
-        from tabletalk.evals import load_eval_suite
+        from tabletalk.evals import is_agent_eval, load_eval_suite
 
         paths = (*self.evals_directory.glob("*.yaml"), *self.evals_directory.glob("*.yml"))
-        return [load_eval_suite(path) for path in sorted(paths)]
+        return [load_eval_suite(path) for path in sorted(paths) if not is_agent_eval(path)]
 
     def semantic_statements(self, agent: Agent) -> tuple[SemanticStatement, ...]:
         """Return the semantic statements from the agent's knowledge files."""
@@ -227,10 +229,12 @@ class Project:
         matched_digest: str | None = None
         normalized_question = " ".join(question.split()).casefold()
 
-        from tabletalk.evals import EvalRunner, load_eval_suite
+        from tabletalk.evals import EvalRunner, is_agent_eval, load_eval_suite
 
         paths = sorted((*self.evals_directory.glob("*.yaml"), *self.evals_directory.glob("*.yml")))
         for path in paths:
+            if is_agent_eval(path):
+                continue
             suite = load_eval_suite(path)
             if suite.agent != agent_name:
                 continue

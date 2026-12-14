@@ -163,7 +163,7 @@ def validate_tool_sql(tool: ResolvedTool, *, dialect: str) -> None:
         validate_sql(
             bind(tool, samples, dialect=dialect),
             tool.manifest,
-            (tool.node,),
+            tool.nodes,
             dialect=dialect,
             max_rows=tool.spec.max_rows,
         )
@@ -237,7 +237,7 @@ def call(
         rows, record = run_query(
             connection,
             tool.manifest,
-            (tool.node,),
+            tool.nodes,
             sql,
             purpose=f"tool:{tool.spec.name}",
             max_rows=tool.spec.max_rows,
@@ -319,7 +319,10 @@ def builtin_definitions(*, sql: bool) -> list[dict[str, Any]]:
         {
             "type": "function",
             "name": LINEAGE,
-            "description": "Upstream and downstream dbt resources of a model, and its exposures.",
+            "description": (
+                "The full upstream and downstream chain of a dbt model (distance 1 = direct "
+                "parent or child), and every exposure it feeds."
+            ),
             "parameters": {
                 "type": "object",
                 "additionalProperties": False,
@@ -419,15 +422,48 @@ def describe_model(manifest: Manifest, scope: tuple[Node, ...], reference: str) 
     }
 
 
+LINEAGE_LIMIT = 100
+
+
+def _walk(manifest: Manifest, start: Node, direction: str) -> tuple[list[dict[str, Any]], bool]:
+    """Breadth-first over parents or children: every resource with its distance."""
+    found: list[dict[str, Any]] = []
+    seen = {start.unique_id}
+    frontier = [start.unique_id]
+    distance = 0
+    while frontier:
+        distance += 1
+        following: list[str] = []
+        for uid in frontier:
+            node = manifest.nodes.get(uid)
+            if node is None:
+                continue
+            for other in node.parents if direction == "up" else node.children:
+                if other in seen or other.startswith("test."):
+                    continue
+                seen.add(other)
+                if len(found) == LINEAGE_LIMIT:
+                    return found, True
+                found.append({"unique_id": other, "distance": distance})
+                following.append(other)
+        frontier = following
+    return found, False
+
+
 def lineage(manifest: Manifest, scope: tuple[Node, ...], reference: str) -> dict[str, Any]:
+    """The full upstream and downstream chain of a model, and every exposure it feeds."""
     node = _scoped(scope, reference)
+    upstream, upstream_truncated = _walk(manifest, node, "up")
+    downstream, downstream_truncated = _walk(manifest, node, "down")
+    fed = {node.unique_id, *(item["unique_id"] for item in downstream)}
     return {
         "unique_id": node.unique_id,
-        "upstream": list(node.parents),
-        "downstream": [child for child in node.children if not child.startswith("test.")],
+        "upstream": upstream,
+        "downstream": downstream,
         "exposures": [
-            exposure.name for exposure in manifest.exposures if node.unique_id in exposure.parents
+            exposure.name for exposure in manifest.exposures if fed & set(exposure.parents)
         ],
+        "truncated": upstream_truncated or downstream_truncated,
     }
 
 
