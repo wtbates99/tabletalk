@@ -540,3 +540,13 @@ def test_chat_provider_retries_prose_with_response_format() -> None:
     assert "tools" not in fake.requests[1]
     assert fake.requests[1]["response_format"]["json_schema"]["name"] == "answer"
     assert (turn.input_tokens, turn.output_tokens) == (10, 4)
+
+
+def test_json_value_never_produces_invalid_json() -> None:
+    from decimal import Decimal
+
+    from tabletalk.agentic.warehouse import json_value
+
+    values = [float("nan"), float("inf"), Decimal("NaN"), Decimal("1.5"), Decimal("2"), 3]
+    assert [json_value(item) for item in values] == [None, None, None, 1.5, 2, 3]
+    json.loads(json.dumps([json_value(item) for item in values], allow_nan=False))

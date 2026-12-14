@@ -40,6 +40,11 @@
   the wheel. The PyPI page gets absolute image and link URLs.
 - Alert locations in receipts are relative to the project, not absolute paths.
 
+### Fixed
+
+- NaN and infinity in tool and monitor rows become `null`, so receipts and model
+  inputs are always valid JSON.
+
 ## 0.7.0 (2026-10-31)
 
 TableTalk is alpha software in maintenance mode. See the README's Status

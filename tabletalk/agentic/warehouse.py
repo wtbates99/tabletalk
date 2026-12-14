@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import math
 from collections.abc import Iterable
 from datetime import date, datetime
 from decimal import Decimal
@@ -31,11 +32,19 @@ class QueryRecord(BaseModel):
 
 
 def json_value(value: Any) -> JsonScalar:
-    """Return a JSON-safe scalar: timestamps as ISO text, decimals as numbers."""
+    """Return a JSON-safe scalar: timestamps as ISO text, decimals as numbers.
+
+    NaN and infinity become null: ``json.dumps`` would write them as bare tokens
+    that are not valid JSON.
+    """
     if isinstance(value, datetime | date):
         return value.isoformat()
     if isinstance(value, Decimal):
+        if not value.is_finite():
+            return None
         return int(value) if value == value.to_integral_value() else float(value)
+    if isinstance(value, float) and not math.isfinite(value):
+        return None
     if value is None or isinstance(value, str | int | float | bool):
         return value
     return str(value)
