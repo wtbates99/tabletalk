@@ -27,6 +27,37 @@ All editable TableTalk resources require a `schema_version`. Run
 Immutable inference, report, result, and baseline artifacts fail on an unknown
 schema. TableTalk does not rewrite those records.
 
+## Azure AI Foundry
+
+```yaml
+llm:
+  provider: azure-foundry
+  base_url: ${AZURE_OPENAI_BASE_URL}
+  model: ${AZURE_OPENAI_DEPLOYMENT}
+  max_output_tokens: 2000
+```
+
+Install `tabletalk[azure]`. The provider authenticates with Entra ID through
+`azure-identity`'s `DefaultAzureCredential` (an `az login` session, a managed
+identity, or a service principal in the environment) and calls the Responses
+API. Keep the endpoint and deployment in environment variables, not in the
+file. `temperature` and `reasoning_effort` are sent only when set. This is the
+provider for Azure; tool-using agents and monitor investigations also run on
+`ollama`, `openai`, and `openai-compatible` through chat completions.
+
+## Agents, tools, and monitors
+
+An agent may set `exposure: <dbt exposure>` instead of `select`; its scope is
+the exposure's queryable parents. An agent that lists `tools` answers through
+the tool loop. It may also set `monitors`, `can`, `cannot_yet`, `sql` (allow the
+guarded SQL tool; default false), and `max_tool_rounds` (default 6).
+
+Tools live in `tools/*.yaml` (`tabletalk.tool/v1`): one parameterized,
+read-only query on one dbt model. Monitors live in `monitors/*.yaml`
+(`tabletalk.monitor/v1`). Set `tools_dir` or `monitors_dir` in
+`tabletalk.yaml` to use other folders. See `examples/dbt-operations` and the
+[design](design/agents-tools-monitors.md) for every field.
+
 ## dbt ownership
 
 dbt remains authoritative for resources, columns, types, tests, constraints,

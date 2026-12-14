@@ -85,3 +85,9 @@ label does not mean that the answer is false.
 
 Use the [commerce example on GitHub](https://github.com/wtbates99/tabletalk/tree/main/examples/dbt-analytics)
 for the complete workflow.
+
+## Next: agents with tools, and monitors
+
+The steps above build question → SQL agents. To scope an agent to a dbt
+exposure, give it named read-only tools, and have it investigate a
+deterministic monitor, see [agents, tools, and monitors](agents-and-monitors.md).

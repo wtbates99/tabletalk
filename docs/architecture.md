@@ -12,6 +12,15 @@ question -> resolved agent -> trusted meaning -> model inference
          -> deterministic metrics -> diagnosis -> reports
 ```
 
+Agents with tools and monitors share the same guard and connection:
+
+```text
+monitor -> deterministic window evaluation -> outcome per slice -> incident events
+        -> (opened or escalated breach only) agent loop
+question -> agent loop -> tool calls -> SQL AST validation -> read-only connector
+         -> evidence table -> structured answer -> claim checks -> receipt
+```
+
 ## Boundaries
 
 | Boundary | Module | Rule |
@@ -27,6 +36,10 @@ question -> resolved agent -> trusted meaning -> model inference
 | metrics | `metrics.py` | Metrics use saved trial results and paired keys. |
 | diagnosis | `diagnostics.py` | Deterministic checks map to stable failure codes and owners. |
 | reports | `reports.py` | JSON, Markdown, and JUnit use one report object. |
+| agent specs | `agentic/spec.py` | Tools and monitors reference dbt models and columns by name and are validated against the manifest. |
+| agent loop | `agentic/loop.py` | One tool loop serves answers and investigations, with budgets, recording, and claim checks. |
+| monitor decisions | `agentic/library.py` | Outcomes are arithmetic over aggregate rows. No model is involved. |
+| incidents and alerts | `agentic/incidents.py`, `agentic/alerts.py` | Content-addressed IDs, compare-and-swap state, idempotent publishing. |
 
 ## Safety rules
 

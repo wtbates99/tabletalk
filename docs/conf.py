@@ -1,48 +1,25 @@
-# Configuration file for the Sphinx documentation builder.
+# Sphinx configuration. Build with `make docs` from the repository root.
 # https://www.sphinx-doc.org/en/master/usage/configuration.html
 
-# -- Project information -------------------------------------------------------
+project = "TableTalk"
+author = "William Bates"
+copyright = "2026, William Bates"
+release = "0.8.0"
 
-project = "tabletalk"
-copyright = "2025, william bates"
-author = "william bates"
-release = "0.7.0"
-
-# -- General configuration -----------------------------------------------------
-
-extensions = [
-    "myst_parser",
-]
-
-# MyST parser settings — enable common markdown extensions
-myst_enable_extensions = [
-    "colon_fence",  # ::: fenced directives
-    "deflist",  # definition lists
-    "tasklist",  # - [ ] checkboxes
-]
-
-# Auto-generate anchors for headings up to level 3 (enables #anchor-name links)
+extensions = ["myst_parser"]
+myst_enable_extensions = ["colon_fence", "deflist", "tasklist"]
 myst_heading_anchors = 3
 
-# Use index.md as the root document
 root_doc = "index"
-
-source_suffix = {
-    ".md": "markdown",
-}
-
-templates_path = ["_templates"]
+source_suffix = {".md": "markdown"}
 exclude_patterns = ["_build", "Thumbs.db", ".DS_Store"]
 
-# -- Options for HTML output ---------------------------------------------------
-
-html_theme = "alabaster"
-html_static_path = []
-
+html_theme = "furo"
+html_title = "TableTalk"
+html_static_path: list[str] = []
 html_theme_options = {
-    "description": "dbt-native development, evaluation, and observability for trusted data agents",
-    "github_user": "wtbates99",
-    "github_repo": "tabletalk",
-    "github_button": True,
-    "fixed_sidebar": True,
+    "source_repository": "https://github.com/wtbates99/tabletalk/",
+    "source_branch": "main",
+    "source_directory": "docs/",
+    "navigation_with_keys": True,
 }
