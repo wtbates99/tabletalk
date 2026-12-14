@@ -100,13 +100,29 @@ class ToolSpec(_Spec):
     schema_version: Literal["tabletalk.tool/v1"]
     name: Name
     description: str = Field(min_length=1)
-    model: str
+    # The dbt models the SQL may read: one with ``model``, or several with ``models``.
+    model: str | None = None
+    models: list[str] = []
     parameters: dict[Identifier, ToolParameter] = {}
     sql: str = Field(min_length=1)
     max_rows: int = Field(default=50, ge=1)
     timeout_seconds: int = Field(default=30, ge=1)
     digest: str = ""
     path: Path | None = None
+
+    @property
+    def model_names(self) -> tuple[str, ...]:
+        return (self.model,) if self.model else tuple(self.models)
+
+    @model_validator(mode="after")
+    def _one_kind_of_model(self) -> ToolSpec:
+        if self.model and self.models:
+            raise ValueError("set model or models, not both")
+        if not self.model_names:
+            raise ValueError("set model (one dbt model) or models (a list)")
+        if len(set(self.models)) != len(self.models):
+            raise ValueError("models lists a model twice")
+        return self
 
     @model_validator(mode="after")
     def _placeholders(self) -> ToolSpec:
@@ -325,7 +341,7 @@ class MonitorSpec(_Spec):
 
 # --- loading -----------------------------------------------------------------------
 
-_SpecT = TypeVar("_SpecT", ToolSpec, MonitorSpec)
+_SpecT = TypeVar("_SpecT", bound=_Spec)
 
 
 def _validation_message(kind: str, path: Path, error: ValidationError) -> str:
@@ -409,12 +425,15 @@ def column_name(node: Node, name: str, where: str) -> str:
 
 
 class ResolvedTool:
-    """A tool whose model resolved and whose SQL passed the guard."""
+    """A tool whose models resolved and whose SQL passed the guard."""
 
     def __init__(self, spec: ToolSpec, manifest: Manifest, *, dialect: str) -> None:
         self.spec = spec
         self.manifest = manifest
-        self.node = model_node(manifest, spec.model, f"tool {spec.name}: model")
+        field = "model" if spec.model else "models"
+        self.nodes: tuple[Node, ...] = tuple(
+            model_node(manifest, name, f"tool {spec.name}: {field}") for name in spec.model_names
+        )
         # Fail at load, not mid-conversation: the SQL must pass the guard in its scope.
         from tabletalk.agentic.tools import validate_tool_sql
 

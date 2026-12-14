@@ -17,7 +17,12 @@ import yaml
 from tabletalk.inference import ReplayMissError
 from tabletalk.manifest import Manifest
 from tabletalk.runtime import AmbiguityError, RejectionError, Runtime
-from tabletalk.schemas import EVAL_RESULT_SCHEMA, EVAL_SCHEMA, require_schema_version
+from tabletalk.schemas import (
+    AGENT_EVAL_SCHEMA,
+    EVAL_RESULT_SCHEMA,
+    EVAL_SCHEMA,
+    require_schema_version,
+)
 from tabletalk.traces import Trace, Usage, Verification, trace_from_dict
 from tabletalk.validation import SQLValidationError, validate_sql
 
@@ -340,6 +345,15 @@ def _mapping(value: Any, field_name: str) -> dict[str, Any]:
     if not isinstance(value, dict):
         raise EvalError(f"{field_name} must be a mapping")
     return value
+
+
+def is_agent_eval(path: str | Path) -> bool:
+    """Whether a file is a tool-agent eval (tabletalk.agent-eval/v1), not a SQL eval."""
+    try:
+        payload = yaml.safe_load(Path(path).read_text())
+    except (OSError, yaml.YAMLError):
+        return False
+    return isinstance(payload, dict) and payload.get("schema_version") == AGENT_EVAL_SCHEMA
 
 
 def load_eval_suite(path: str | Path) -> EvalSuite:

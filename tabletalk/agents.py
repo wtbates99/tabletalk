@@ -28,6 +28,61 @@ def _strings(value: Any, field: str) -> tuple[str, ...]:
     return tuple(item.strip() for item in value)
 
 
+PrefetchValue = str | int | float | bool
+_PREFETCH_REFERENCE = re.compile(r"\$(now|today|context\.[A-Za-z_][A-Za-z0-9_]*)")
+
+
+@dataclass(frozen=True)
+class PrefetchCall:
+    """A tool the agent runs before the model's first turn, on every question.
+
+    An argument is a literal, ``$now`` or ``$today`` (UTC), or ``$context.<name>``,
+    filled from the ``context`` the caller passes with the question.
+    """
+
+    tool: str
+    args: tuple[tuple[str, PrefetchValue], ...] = ()
+
+    @property
+    def context_names(self) -> set[str]:
+        return {
+            value.removeprefix("$context.")
+            for _, value in self.args
+            if isinstance(value, str) and value.startswith("$context.")
+        }
+
+
+def _prefetch(value: Any, tools: tuple[str, ...]) -> tuple[PrefetchCall, ...]:
+    if value is None:
+        return ()
+    if not isinstance(value, list):
+        raise AgentError("Agent prefetch must be a list of {tool, args} mappings")
+    calls = []
+    for index, item in enumerate(value):
+        where = f"Agent prefetch[{index}]"
+        if not isinstance(item, dict) or set(item) - {"tool", "args"}:
+            raise AgentError(f"{where} must be a mapping with tool and optional args")
+        tool = item.get("tool")
+        if not isinstance(tool, str) or tool not in tools:
+            raise AgentError(f"{where}.tool must be one of the agent's tools: {', '.join(tools)}")
+        args = item.get("args") or {}
+        if not isinstance(args, dict):
+            raise AgentError(f"{where}.args must be a mapping")
+        for key, arg in args.items():
+            if not isinstance(arg, (str, int, float, bool)):
+                raise AgentError(f"{where}.args.{key} must be a string, number, or boolean")
+            if (
+                isinstance(arg, str)
+                and arg.startswith("$")
+                and not _PREFETCH_REFERENCE.fullmatch(arg)
+            ):
+                raise AgentError(
+                    f"{where}.args.{key}: {arg} is not $now, $today, or $context.<name>"
+                )
+        calls.append(PrefetchCall(tool, tuple(sorted((str(k), v) for k, v in args.items()))))
+    return tuple(calls)
+
+
 @dataclass(frozen=True)
 class Agent:
     name: str
@@ -53,6 +108,7 @@ class Agent:
     cannot_yet: tuple[str, ...] = ()
     sql: bool = False
     max_tool_rounds: int = 6
+    prefetch: tuple[PrefetchCall, ...] = ()
     source_path: Path | None = None
 
     def __post_init__(self) -> None:
@@ -67,6 +123,9 @@ class Agent:
             raise AgentError("Agent needs an exposure or at least one dbt selector in select")
         if self.max_tool_rounds < 1:
             raise AgentError("Agent max_tool_rounds must be a positive integer")
+        unknown = [call.tool for call in self.prefetch if call.tool not in self.tools]
+        if unknown:
+            raise AgentError("Agent prefetch uses tools it does not list: " + ", ".join(unknown))
 
     @property
     def uses_tools(self) -> bool:
@@ -156,6 +215,7 @@ class Agent:
             cannot_yet=_strings(payload.get("cannot_yet"), "cannot_yet"),
             sql=bool(payload.get("sql", False)),
             max_tool_rounds=max_tool_rounds,
+            prefetch=_prefetch(payload.get("prefetch"), _strings(payload.get("tools"), "tools")),
             source_path=source,
         )
 
@@ -202,6 +262,11 @@ class Agent:
             payload["sql"] = True
         if self.max_tool_rounds != 6:
             payload["max_tool_rounds"] = self.max_tool_rounds
+        if self.prefetch:
+            payload["prefetch"] = [
+                {"tool": call.tool, **({"args": dict(call.args)} if call.args else {})}
+                for call in self.prefetch
+            ]
         return yaml.safe_dump(payload, sort_keys=False, allow_unicode=True)
 
     @property

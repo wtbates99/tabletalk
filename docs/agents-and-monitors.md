@@ -43,6 +43,7 @@ cannot_yet:
 | `can`, `cannot_yet` | | What the agent can do, and what it must say it cannot do yet. Both are shown to the model. |
 | `sql` | `false` | Allow the guarded `sql` tool: model-written SQL over the scope, as a last resort. |
 | `max_tool_rounds` | `6` | Model turns before the agent must answer. |
+| `prefetch` | | Tool calls made before the model's first turn, on every question. See below. |
 | `max_rows`, `timeout_seconds`, `max_scan_bytes` | `1000`, `60`, none | Limits for the `sql` tool. |
 
 Every tool-using agent also gets three built-in tools that read only the
@@ -51,7 +52,53 @@ manifest, never the warehouse, and only within the agent's scope:
 - `search_models`: models whose name, description, or columns match keywords.
 - `describe_model`: description, columns, data tests and their latest status,
   and owner.
-- `lineage`: upstream and downstream resources, and exposures.
+- `lineage`: the full upstream and downstream chain of a model, each resource
+  with its distance (1 is a direct parent or child), and every exposure the
+  model feeds, directly or through downstream models.
+
+### Snapshot context with prefetch
+
+`prefetch` runs tools before the model's first turn, so every answer starts from
+the same snapshot, such as current status for the line a user is looking at.
+The rows join the evidence table like any tool result and can be cited.
+
+```yaml
+prefetch:
+  - tool: line_downtime
+    args:
+      line_id: $context.line_id   # supplied with the question
+      start: $today               # today's date in UTC
+      end: $now                   # the current UTC time
+```
+
+An argument is a literal, `$now`, `$today`, or `$context.<name>`. Each prefetch
+call must pass exactly the parameters its tool declares, and the tool must be in
+`tools`. A missing context value fails the question before any model call.
+
+### Conversations
+
+`ask` answers one question by default. To continue a conversation, pass the
+earlier turns:
+
+```python
+from tabletalk.agentic.chat import ask, follow_up_history
+
+first = ask(project, "line-leader", "How did L1 do this morning?", context={"line_id": "L1"})
+second = ask(
+    project,
+    "line-leader",
+    "And compared with yesterday?",
+    history=follow_up_history(first),  # or your own [{"role": ..., "content": ...}]
+    context=first.context,
+)
+```
+
+On the command line, `tabletalk ask line-leader --follow-up arun_… "And yesterday?"`
+continues a stored run, and `--context line_id=L1` fills `$context` values. Only
+the last 20 messages are sent. Earlier answers are context, not evidence: a claim
+in the new answer must cite rows fetched in this run, so the agent calls its
+tools again rather than repeating an old number. The receipt stores `history` and
+`context`.
 
 ### How an answer is formed
 
@@ -104,7 +151,8 @@ max_rows: 50
 
 | Field | Default | Meaning |
 |---|---|---|
-| `model` | | The one dbt model the SQL may read. It must be in the scope of every agent that lists the tool. |
+| `model` | | The dbt model the SQL may read. It must be in the scope of every agent that lists the tool. |
+| `models` | | Instead of `model`: a list of dbt models, for SQL that joins them. The SQL may read only these, and every one must be in the agent's scope. |
 | `parameters` | | Named parameters. Types: `string`, `integer`, `number`, `boolean`, `timestamp`, `date`, and `array`. A string may set `enum`. Every parameter needs a `description`; the model reads it. |
 | `sql` | | One `SELECT` that uses every parameter as `:name`. Positional `?` placeholders are rejected. |
 | `max_rows`, `timeout_seconds` | `50`, `30` | Per-call limits. |
@@ -134,6 +182,55 @@ sql: |
 
 An empty list, a list longer than `max_items`, or an element of the wrong type
 fails the call with status `unknown`.
+
+### Joining models
+
+List each model the SQL reads under `models`:
+
+```yaml
+models: [fct_line_output, fct_downtime_events]
+sql: |
+  select o.produced_at, o.units_good, d.reason_code
+  from fct_line_output o
+  left join fct_downtime_events d
+    on d.line_id = o.line_id
+   and d.started_at < o.produced_at + interval 1 hour
+   and d.ended_at > o.produced_at
+  where o.line_id = :line_id
+```
+
+### Evals for tool agents
+
+An agent with tools is evaluated with `tabletalk.agent-eval/v1` suites in
+`evals/`. Each case asks a question and checks the answer receipt:
+
+```yaml
+# evals/line-leader.yaml
+schema_version: tabletalk.agent-eval/v1
+name: line-leader-core
+agent: line-leader
+trials: 3
+cases:
+  - name: finds-the-conveyor-jam
+    question: Why was line L1 slow between 14:00 and 15:00 Chicago time on 2026-03-10?
+    context: {}            # optional $context values
+    history: []            # optional earlier turns
+    expect:
+      trust: grounded      # grounded (default), unverified, or failed
+      tools_called: [line_downtime]
+      tools_not_called: []
+      answer_contains: [conveyor]       # case-insensitive
+      answer_excludes: []
+      evidence:                         # some evidence row holds this value
+        - {column: downtime_minutes, value: 42}
+        - {column: units_good, value: 40.5, tolerance: 0.5}
+```
+
+`tabletalk eval run` runs both kinds of suite and writes the same JSON,
+Markdown, and JUnit reports, so baselines and CI work the same way. A case that
+expects a `grounded` answer and checks `evidence` or `tools_called` counts toward
+`tabletalk doctor`'s eval coverage. `tabletalk eval create` is for question →
+SQL agents; write tool-agent cases by hand.
 
 ## Monitors
 

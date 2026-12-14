@@ -66,6 +66,9 @@ cd my-dbt-project && dbt docs generate
 tabletalk init
 ```
 
+On dbt Fusion, which writes no `catalog.json`, run `dbt build` and then
+`tabletalk catalog` to read column names and types from the warehouse.
+
 Describe an agent in a few lines of YAML. Its scope is a dbt exposure:
 
 ```yaml
@@ -82,7 +85,7 @@ cannot_yet:
   - Explain staffing causes; no staffing data is modeled.
 ```
 
-Give it tools: named, parameterized, read-only queries on one dbt model each.
+Give it tools: named, parameterized, read-only queries on the dbt models they list.
 
 ```yaml
 # tools/line_downtime.yaml
@@ -121,7 +124,7 @@ in [getting started](docs/getting-started.md).
 | Backtests before go-live | `tabletalk monitor backtest` | [Agents and monitors](docs/agents-and-monitors.md) |
 | Answer receipts and offline replay | `tabletalk receipt replay` | [Receipt spec](docs/spec/receipt-v1.md) |
 | Reviewed proposals from dbt metadata | `tabletalk propose`, `approve` | [Getting started](docs/getting-started.md) |
-| Evals with trials, intervals, and baselines | `tabletalk eval run` | [Evals](docs/evals.md) |
+| Evals with trials, intervals, and baselines, for SQL and tool agents | `tabletalk eval run` | [Evals](docs/evals.md) |
 | Scope lock and drift checks in CI | `tabletalk lock`, `plan --check` | [Pull-request checks](docs/ci.md) |
 | Agents in Claude, Cursor, or any MCP client | `tabletalk mcp` | [MCP server](docs/mcp.md) |
 | Readiness score and certain dbt fixes | `tabletalk score`, `fix` | [Score](docs/score.md) |
@@ -147,7 +150,10 @@ breaking changes are called out in the [changelog](CHANGELOG.md).
 Verified offline in CI on Python 3.11 to 3.13, on DuckDB with the two example
 projects:
 
-- The SQL guard, with 87 adversarial cases.
+- The SQL guard, with 93 adversarial cases.
+- dbt Fusion 2.0: a Fusion `manifest.json` reads the same as dbt-core's, and on
+  the operations example a Fusion build plus `tabletalk catalog` gives the same
+  monitor backtest as dbt-core.
 - Lock, plan, and `plan --check` failing on drift.
 - Strict replay of evals and answer receipts.
 - The MCP server, with an in-process client.
@@ -172,6 +178,8 @@ Not verified yet:
   from a real `dbt source freshness` run.
 
 ## Documentation
+
+The full site is at [wtbates99.github.io/tabletalk](https://wtbates99.github.io/tabletalk/).
 
 [Getting started](docs/getting-started.md) ·
 [Agents and monitors](docs/agents-and-monitors.md) ·

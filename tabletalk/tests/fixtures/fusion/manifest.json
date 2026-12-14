@@ -1,0 +1,1806 @@
+{
+ "metadata": {
+  "dbt_schema_version": "https://schemas.getdbt.com/dbt/manifest/v12.json",
+  "dbt_version": "2.0.19",
+  "generated_at": "2026-12-14T04:47:38.028100Z",
+  "invocation_id": "00000000-0000-0000-0000-000000000000",
+  "invocation_started_at": "2026-12-14T04:47:37.875906Z",
+  "env": {},
+  "project_name": "analytics",
+  "project_id": "68c4283db8074b12df1660b31c0220a9",
+  "user_id": null,
+  "send_anonymous_usage_stats": null,
+  "adapter_type": "duckdb",
+  "quoting": {
+   "database": true,
+   "identifier": true,
+   "schema": true
+  }
+ },
+ "nodes": {
+  "model.analytics.duplicate_orders": {
+   "resource_type": "model",
+   "unique_id": "model.analytics.duplicate_orders",
+   "database": "analytics",
+   "schema": "main_other",
+   "name": "duplicate_orders",
+   "package_name": "analytics",
+   "fqn": [
+    "analytics",
+    "other",
+    "duplicate_orders"
+   ],
+   "path": "other/duplicate_orders.sql",
+   "original_file_path": "models/other/duplicate_orders.sql",
+   "description": "",
+   "tags": [],
+   "classifiers": [],
+   "meta": {},
+   "alias": "fct_orders",
+   "relation_name": "\"analytics\".\"main_other\".\"fct_orders\"",
+   "columns": {},
+   "depends_on": {
+    "macros": [],
+    "nodes": [
+     "model.analytics.stg_orders"
+    ],
+    "nodes_with_ref_location": [
+     [
+      "model.analytics.stg_orders",
+      {
+       "line": 2,
+       "col": 47,
+       "index": 95,
+       "file": "models/other/duplicate_orders.sql",
+       "expanded": null
+      }
+     ]
+    ]
+   },
+   "refs": [
+    {
+     "name": "stg_orders",
+     "package": null,
+     "version": null
+    }
+   ],
+   "sources": [],
+   "functions": [],
+   "raw_code": "{{ config(alias='fct_orders', schema='other') }}\nselect order_id, booked_date, order_date from {{ ref('stg_orders') }}",
+   "unrendered_config": {
+    "alias": "fct_orders",
+    "schema": "other"
+   },
+   "metrics": [],
+   "checksum": {
+    "name": "sha256",
+    "checksum": "116b6416f1bdf24394d7b354b6f04d7d780bcd4e60faa0d1a7c50a7338643412"
+   },
+   "language": "sql",
+   "contract": {
+    "alias_types": true,
+    "enforced": false
+   },
+   "access": "protected",
+   "config": {
+    "enabled": true,
+    "alias": "fct_orders",
+    "database": null,
+    "schema": "other",
+    "tags": [],
+    "meta": {},
+    "group": null,
+    "materialized": "view",
+    "incremental_strategy": null,
+    "batch_size": null,
+    "lookback": 1,
+    "begin": null,
+    "persist_docs": {},
+    "post-hook": [],
+    "pre-hook": [],
+    "quoting": {
+     "database": true,
+     "identifier": true,
+     "schema": true,
+     "snowflake_ignore_case": false
+    },
+    "column_types": {},
+    "full_refresh": null,
+    "unique_key": null,
+    "on_schema_change": null,
+    "on_configuration_change": "apply",
+    "on_error": null,
+    "grants": {},
+    "packages": [],
+    "docs": {
+     "show": true,
+     "node_color": null
+    },
+    "contract": {
+     "alias_types": true,
+     "enforced": false
+    },
+    "event_time": null,
+    "concurrent_batches": null,
+    "access": "protected",
+    "static_analysis": "baseline",
+    "freshness": null,
+    "latest_version_pointer": {
+     "enabled": null,
+     "alias": null
+    }
+   },
+   "version": null,
+   "latest_version": null,
+   "constraints": [],
+   "primary_key": []
+  },
+  "model.analytics.ephemeral_order_keys": {
+   "resource_type": "model",
+   "unique_id": "model.analytics.ephemeral_order_keys",
+   "database": "analytics",
+   "schema": "main",
+   "name": "ephemeral_order_keys",
+   "package_name": "analytics",
+   "fqn": [
+    "analytics",
+    "staging",
+    "ephemeral_order_keys"
+   ],
+   "path": "staging/ephemeral_order_keys.sql",
+   "original_file_path": "models/staging/ephemeral_order_keys.sql",
+   "description": "",
+   "tags": [],
+   "classifiers": [],
+   "meta": {},
+   "alias": "ephemeral_order_keys",
+   "columns": {},
+   "depends_on": {
+    "macros": [],
+    "nodes": [
+     "seed.analytics.raw_orders"
+    ],
+    "nodes_with_ref_location": [
+     [
+      "seed.analytics.raw_orders",
+      {
+       "line": 2,
+       "col": 22,
+       "index": 60,
+       "file": "models/staging/ephemeral_order_keys.sql",
+       "expanded": null
+      }
+     ]
+    ]
+   },
+   "refs": [
+    {
+     "name": "raw_orders",
+     "package": null,
+     "version": null
+    }
+   ],
+   "sources": [],
+   "functions": [],
+   "raw_code": "{{ config(materialized='ephemeral') }}\nselect order_id from {{ ref('raw_orders') }}",
+   "unrendered_config": {
+    "materialized": "ephemeral"
+   },
+   "metrics": [],
+   "checksum": {
+    "name": "sha256",
+    "checksum": "f4aa4b36985fd08878fa16acef989f8d0843c0c0668373e505aa7f5ba4f6263b"
+   },
+   "language": "sql",
+   "contract": {
+    "alias_types": true,
+    "enforced": false
+   },
+   "access": "protected",
+   "config": {
+    "enabled": true,
+    "alias": null,
+    "database": null,
+    "schema": null,
+    "tags": [],
+    "meta": {},
+    "group": null,
+    "materialized": "ephemeral",
+    "incremental_strategy": null,
+    "batch_size": null,
+    "lookback": 1,
+    "begin": null,
+    "persist_docs": {},
+    "post-hook": [],
+    "pre-hook": [],
+    "quoting": {
+     "database": true,
+     "identifier": true,
+     "schema": true,
+     "snowflake_ignore_case": false
+    },
+    "column_types": {},
+    "full_refresh": null,
+    "unique_key": null,
+    "on_schema_change": null,
+    "on_configuration_change": "apply",
+    "on_error": null,
+    "grants": {},
+    "packages": [],
+    "docs": {
+     "show": true,
+     "node_color": null
+    },
+    "contract": {
+     "alias_types": true,
+     "enforced": false
+    },
+    "event_time": null,
+    "concurrent_batches": null,
+    "access": "protected",
+    "static_analysis": "baseline",
+    "freshness": null,
+    "latest_version_pointer": {
+     "enabled": null,
+     "alias": null
+    }
+   },
+   "version": null,
+   "latest_version": null,
+   "constraints": [],
+   "primary_key": []
+  },
+  "model.analytics.fct_orders": {
+   "resource_type": "model",
+   "unique_id": "model.analytics.fct_orders",
+   "database": "analytics",
+   "schema": "main",
+   "name": "fct_orders",
+   "package_name": "analytics",
+   "fqn": [
+    "analytics",
+    "marts",
+    "fct_orders"
+   ],
+   "path": "marts/fct_orders.sql",
+   "original_file_path": "models/marts/fct_orders.sql",
+   "patch_path": "analytics://models/schema.yml",
+   "description": "One row per order with commercial and fulfillment measures.",
+   "tags": [
+    "revenue"
+   ],
+   "classifiers": [],
+   "meta": {},
+   "alias": "fct_orders",
+   "relation_name": "\"analytics\".\"main\".\"fct_orders\"",
+   "columns": {
+    "order_id": {
+     "name": "order_id",
+     "data_type": "integer",
+     "description": "Stable order identifier.",
+     "constraints": [],
+     "meta": {},
+     "tags": [
+      "revenue"
+     ],
+     "config": {}
+    },
+    "customer_id": {
+     "name": "customer_id",
+     "data_type": "varchar",
+     "description": "Customer identifier. Access is sensitive.",
+     "constraints": [],
+     "meta": {
+      "sensitive": true
+     },
+     "tags": [
+      "revenue"
+     ],
+     "config": {
+      "meta": {
+       "sensitive": true
+      }
+     }
+    },
+    "sku": {
+     "name": "sku",
+     "data_type": "varchar",
+     "description": "Product stock-keeping unit.",
+     "constraints": [],
+     "meta": {},
+     "tags": [
+      "revenue"
+     ],
+     "config": {}
+    },
+    "booked_date": {
+     "name": "booked_date",
+     "data_type": "date",
+     "description": "Date on which the customer placed the order.",
+     "constraints": [],
+     "meta": {},
+     "tags": [
+      "revenue"
+     ],
+     "config": {}
+    },
+    "order_date": {
+     "name": "order_date",
+     "data_type": "date",
+     "description": "Date on which revenue was recognized.",
+     "constraints": [],
+     "meta": {},
+     "tags": [
+      "revenue"
+     ],
+     "config": {}
+    },
+    "promised_date": {
+     "name": "promised_date",
+     "data_type": "date",
+     "description": "Date by which fulfillment was promised.",
+     "constraints": [],
+     "meta": {},
+     "tags": [
+      "revenue"
+     ],
+     "config": {}
+    },
+    "delivered_date": {
+     "name": "delivered_date",
+     "data_type": "date",
+     "description": "Date on which fulfillment completed.",
+     "constraints": [],
+     "meta": {},
+     "tags": [
+      "revenue"
+     ],
+     "config": {}
+    },
+    "order_status": {
+     "name": "order_status",
+     "data_type": "varchar",
+     "description": "Current order state.",
+     "constraints": [],
+     "meta": {},
+     "tags": [
+      "revenue"
+     ],
+     "config": {}
+    },
+    "booked_revenue": {
+     "name": "booked_revenue",
+     "data_type": "decimal(18,2)",
+     "description": "Contracted order value in USD before recognition.",
+     "constraints": [],
+     "meta": {},
+     "tags": [
+      "revenue"
+     ],
+     "config": {}
+    },
+    "recognized_revenue": {
+     "name": "recognized_revenue",
+     "data_type": "decimal(18,2)",
+     "description": "Revenue recognized in USD.",
+     "constraints": [],
+     "meta": {},
+     "tags": [
+      "revenue"
+     ],
+     "config": {}
+    },
+    "ordered_quantity": {
+     "name": "ordered_quantity",
+     "data_type": "integer",
+     "description": "Number of units in the order.",
+     "constraints": [],
+     "meta": {},
+     "tags": [
+      "revenue"
+     ],
+     "config": {}
+    },
+    "available_inventory": {
+     "name": "available_inventory",
+     "data_type": "integer",
+     "description": "Units available after reservations at order observation time.",
+     "constraints": [],
+     "meta": {},
+     "tags": [
+      "revenue"
+     ],
+     "config": {}
+    },
+    "work_in_progress": {
+     "name": "work_in_progress",
+     "data_type": "integer",
+     "description": "Units in production at order observation time.",
+     "constraints": [],
+     "meta": {},
+     "tags": [
+      "revenue"
+     ],
+     "config": {}
+    },
+    "late_order": {
+     "name": "late_order",
+     "data_type": "boolean",
+     "description": "",
+     "constraints": [],
+     "meta": {},
+     "tags": [
+      "revenue"
+     ],
+     "config": {}
+    }
+   },
+   "depends_on": {
+    "macros": [],
+    "nodes": [
+     "model.analytics.stg_orders"
+    ],
+    "nodes_with_ref_location": [
+     [
+      "model.analytics.stg_orders",
+      {
+       "line": 16,
+       "col": 6,
+       "index": 276,
+       "file": "models/marts/fct_orders.sql",
+       "expanded": null
+      }
+     ]
+    ]
+   },
+   "refs": [
+    {
+     "name": "stg_orders",
+     "package": null,
+     "version": null
+    }
+   ],
+   "sources": [],
+   "functions": [],
+   "raw_code": "select\n  order_id,\n  customer_id,\n  sku,\n  booked_date,\n  order_date,\n  promised_date,\n  delivered_date,\n  order_status,\n  booked_revenue,\n  recognized_revenue,\n  ordered_quantity,\n  available_inventory,\n  work_in_progress,\n  delivered_date > promised_date as late_order\nfrom {{ ref('stg_orders') }}",
+   "unrendered_config": {
+    "contract": {
+     "enforced": true
+    },
+    "group": "finance",
+    "materialized": "table",
+    "tags": [
+     "revenue"
+    ]
+   },
+   "metrics": [],
+   "checksum": {
+    "name": "sha256",
+    "checksum": "c81affd8421eda9648858523855d1ac26e8459266e1148ec8953d440fee7220c"
+   },
+   "language": "sql",
+   "contract": {
+    "alias_types": true,
+    "enforced": true
+   },
+   "access": "protected",
+   "group": "finance",
+   "config": {
+    "enabled": true,
+    "alias": null,
+    "database": null,
+    "schema": null,
+    "tags": [
+     "revenue"
+    ],
+    "meta": {},
+    "group": "finance",
+    "materialized": "table",
+    "incremental_strategy": null,
+    "batch_size": null,
+    "lookback": 1,
+    "begin": null,
+    "persist_docs": {},
+    "post-hook": [],
+    "pre-hook": [],
+    "quoting": {
+     "database": true,
+     "identifier": true,
+     "schema": true,
+     "snowflake_ignore_case": false
+    },
+    "column_types": {},
+    "full_refresh": null,
+    "unique_key": null,
+    "on_schema_change": null,
+    "on_configuration_change": "apply",
+    "on_error": null,
+    "grants": {},
+    "packages": [],
+    "docs": {
+     "show": true,
+     "node_color": null
+    },
+    "contract": {
+     "alias_types": true,
+     "enforced": true
+    },
+    "event_time": null,
+    "concurrent_batches": null,
+    "access": "protected",
+    "static_analysis": "baseline",
+    "freshness": null,
+    "latest_version_pointer": {
+     "enabled": null,
+     "alias": null
+    }
+   },
+   "version": null,
+   "latest_version": null,
+   "constraints": [
+    {
+     "type": "primary_key",
+     "expression": null,
+     "name": null,
+     "to": null,
+     "to_columns": [],
+     "columns": [
+      "order_id"
+     ],
+     "warn_unsupported": null,
+     "warn_unenforced": null
+    }
+   ],
+   "primary_key": [
+    "order_id"
+   ]
+  },
+  "model.analytics.stg_orders": {
+   "resource_type": "model",
+   "unique_id": "model.analytics.stg_orders",
+   "database": "analytics",
+   "schema": "main",
+   "name": "stg_orders",
+   "package_name": "analytics",
+   "fqn": [
+    "analytics",
+    "staging",
+    "stg_orders"
+   ],
+   "path": "staging/stg_orders.sql",
+   "original_file_path": "models/staging/stg_orders.sql",
+   "patch_path": "analytics://models/schema.yml",
+   "description": "Cleaned commerce orders used to build finance marts.",
+   "tags": [],
+   "classifiers": [],
+   "meta": {},
+   "alias": "stg_orders",
+   "relation_name": "\"analytics\".\"main\".\"stg_orders\"",
+   "columns": {
+    "order_id": {
+     "name": "order_id",
+     "data_type": "integer",
+     "description": "Stable order identifier.",
+     "constraints": [],
+     "meta": {},
+     "tags": [],
+     "config": {}
+    },
+    "order_date": {
+     "name": "order_date",
+     "data_type": "date",
+     "description": "Date on which revenue was recognized.",
+     "constraints": [],
+     "meta": {},
+     "tags": [],
+     "config": {}
+    }
+   },
+   "depends_on": {
+    "macros": [],
+    "nodes": [
+     "source.analytics.raw.orders"
+    ],
+    "nodes_with_ref_location": [
+     [
+      "source.analytics.raw.orders",
+      {
+       "line": 15,
+       "col": 6,
+       "index": 579,
+       "file": "models/staging/stg_orders.sql",
+       "expanded": null
+      }
+     ]
+    ]
+   },
+   "refs": [],
+   "sources": [
+    [
+     "raw",
+     "orders"
+    ]
+   ],
+   "functions": [],
+   "raw_code": "select\n  cast(order_id as integer) as order_id,\n  customer_id,\n  sku,\n  cast(booked_date as date) as booked_date,\n  cast(order_date as date) as order_date,\n  cast(promised_date as date) as promised_date,\n  cast(delivered_date as date) as delivered_date,\n  order_status,\n  cast(booked_revenue as decimal(18, 2)) as booked_revenue,\n  cast(recognized_revenue as decimal(18, 2)) as recognized_revenue,\n  cast(ordered_quantity as integer) as ordered_quantity,\n  cast(available_inventory as integer) as available_inventory,\n  cast(work_in_progress as integer) as work_in_progress\nfrom {{ source('raw', 'orders') }}",
+   "unrendered_config": {},
+   "metrics": [],
+   "checksum": {
+    "name": "sha256",
+    "checksum": "a8609988b4bbe2f77edb37af32d6605880eb7b9e48c1806d30b1a502c8734f72"
+   },
+   "language": "sql",
+   "contract": {
+    "alias_types": true,
+    "enforced": false
+   },
+   "access": "protected",
+   "config": {
+    "enabled": true,
+    "alias": null,
+    "database": null,
+    "schema": null,
+    "tags": [],
+    "meta": {},
+    "group": null,
+    "materialized": "view",
+    "incremental_strategy": null,
+    "batch_size": null,
+    "lookback": 1,
+    "begin": null,
+    "persist_docs": {},
+    "post-hook": [],
+    "pre-hook": [],
+    "quoting": {
+     "database": true,
+     "identifier": true,
+     "schema": true,
+     "snowflake_ignore_case": false
+    },
+    "column_types": {},
+    "full_refresh": null,
+    "unique_key": null,
+    "on_schema_change": null,
+    "on_configuration_change": "apply",
+    "on_error": null,
+    "grants": {},
+    "packages": [],
+    "docs": {
+     "show": true,
+     "node_color": null
+    },
+    "contract": {
+     "alias_types": true,
+     "enforced": false
+    },
+    "event_time": null,
+    "concurrent_batches": null,
+    "access": "protected",
+    "static_analysis": "baseline",
+    "freshness": null,
+    "latest_version_pointer": {
+     "enabled": null,
+     "alias": null
+    }
+   },
+   "version": null,
+   "latest_version": null,
+   "constraints": [],
+   "primary_key": [
+    "order_id"
+   ]
+  },
+  "model.shared_models.shared_calendar": {
+   "resource_type": "model",
+   "unique_id": "model.shared_models.shared_calendar",
+   "database": "analytics",
+   "schema": "main",
+   "name": "shared_calendar",
+   "package_name": "shared_models",
+   "fqn": [
+    "shared_models",
+    "shared_calendar"
+   ],
+   "path": "shared_calendar.sql",
+   "original_file_path": "models/shared_calendar.sql",
+   "patch_path": "shared_models://models/schema.yml",
+   "description": "Shared one-row calendar fixture from a local dbt package.",
+   "tags": [],
+   "classifiers": [],
+   "meta": {},
+   "alias": "shared_calendar",
+   "relation_name": "\"analytics\".\"main\".\"shared_calendar\"",
+   "columns": {
+    "date_day": {
+     "name": "date_day",
+     "data_type": "date",
+     "description": "Calendar date.",
+     "constraints": [],
+     "meta": {},
+     "tags": [],
+     "config": {}
+    }
+   },
+   "depends_on": {
+    "macros": [],
+    "nodes": [],
+    "nodes_with_ref_location": []
+   },
+   "refs": [],
+   "sources": [],
+   "functions": [],
+   "raw_code": "select cast('2026-01-01' as date) as date_day",
+   "unrendered_config": {},
+   "metrics": [],
+   "checksum": {
+    "name": "sha256",
+    "checksum": "57bdbe506557d287813915045e6ce8f2484c464d1159b563cb06443de0ad3d22"
+   },
+   "language": "sql",
+   "contract": {
+    "alias_types": true,
+    "enforced": false
+   },
+   "access": "protected",
+   "config": {
+    "enabled": true,
+    "alias": null,
+    "database": null,
+    "schema": null,
+    "tags": [],
+    "meta": {},
+    "group": null,
+    "materialized": "view",
+    "incremental_strategy": null,
+    "batch_size": null,
+    "lookback": 1,
+    "begin": null,
+    "persist_docs": {},
+    "post-hook": [],
+    "pre-hook": [],
+    "quoting": {
+     "database": true,
+     "identifier": true,
+     "schema": true,
+     "snowflake_ignore_case": false
+    },
+    "column_types": {},
+    "full_refresh": null,
+    "unique_key": null,
+    "on_schema_change": null,
+    "on_configuration_change": "apply",
+    "on_error": null,
+    "grants": {},
+    "packages": [],
+    "docs": {
+     "show": true,
+     "node_color": null
+    },
+    "contract": {
+     "alias_types": true,
+     "enforced": false
+    },
+    "event_time": null,
+    "concurrent_batches": null,
+    "access": "protected",
+    "static_analysis": "baseline",
+    "freshness": null,
+    "latest_version_pointer": {
+     "enabled": null,
+     "alias": null
+    }
+   },
+   "version": null,
+   "latest_version": null,
+   "constraints": [],
+   "primary_key": []
+  },
+  "seed.analytics.raw_orders": {
+   "resource_type": "seed",
+   "unique_id": "seed.analytics.raw_orders",
+   "database": "analytics",
+   "schema": "main",
+   "name": "raw_orders",
+   "package_name": "analytics",
+   "fqn": [
+    "analytics",
+    "raw_orders"
+   ],
+   "path": "raw_orders.csv",
+   "original_file_path": "seeds/raw_orders.csv",
+   "description": "",
+   "tags": [],
+   "classifiers": [],
+   "meta": {},
+   "alias": "raw_orders",
+   "relation_name": "\"analytics\".\"main\".\"raw_orders\"",
+   "columns": {},
+   "depends_on": {
+    "macros": [],
+    "nodes": [],
+    "nodes_with_ref_location": []
+   },
+   "refs": [],
+   "sources": [],
+   "functions": [],
+   "raw_code": "",
+   "unrendered_config": {},
+   "metrics": [],
+   "checksum": {
+    "name": "sha256",
+    "checksum": "847c925e528eb6e0e40c47273b23efeccaef41c4e0e1572c9f0e137c8a827f1e"
+   },
+   "contract": {
+    "alias_types": true,
+    "enforced": false
+   },
+   "config": {
+    "enabled": true,
+    "grants": {},
+    "post-hook": [],
+    "pre-hook": [],
+    "static_analysis": "baseline",
+    "quoting": {
+     "database": true,
+     "identifier": true,
+     "schema": true,
+     "snowflake_ignore_case": false
+    }
+   },
+   "root_path": "/project"
+  },
+  "test.analytics.accepted_values_fct_orders_order_status__fulfilled__cancelled__in_progress.d806b48b8b": {
+   "resource_type": "test",
+   "unique_id": "test.analytics.accepted_values_fct_orders_order_status__fulfilled__cancelled__in_progress.d806b48b8b",
+   "database": "analytics",
+   "schema": "main_dbt_test__audit",
+   "name": "accepted_values_fct_orders_order_status__fulfilled__cancelled__in_progress",
+   "package_name": "analytics",
+   "fqn": [
+    "analytics",
+    "accepted_values_fct_orders_order_status__fulfilled__cancelled__in_progress"
+   ],
+   "path": "accepted_values_fct_orders_c84bc2d2d5a92e71ac4e6501168d0bc1.sql",
+   "original_file_path": "models/schema.yml",
+   "description": "",
+   "tags": [],
+   "classifiers": [],
+   "meta": {},
+   "alias": "accepted_values_fct_orders_c84bc2d2d5a92e71ac4e6501168d0bc1",
+   "columns": {},
+   "depends_on": {
+    "macros": [
+     "macro.dbt.get_where_subquery",
+     "macro.dbt.test_accepted_values"
+    ],
+    "nodes": [
+     "model.analytics.fct_orders"
+    ],
+    "nodes_with_ref_location": [
+     [
+      "model.analytics.fct_orders",
+      {
+       "line": 1,
+       "col": 78,
+       "index": 77,
+       "file": "generic_tests/accepted_values_fct_orders_c84bc2d2d5a92e71ac4e6501168d0bc1.sql",
+       "expanded": null
+      }
+     ]
+    ]
+   },
+   "refs": [
+    {
+     "name": "fct_orders",
+     "package": null,
+     "version": null
+    }
+   ],
+   "sources": [],
+   "functions": [],
+   "raw_code": "{{ test_accepted_values(**_dbt_generic_test_kwargs) }}{{ config(alias=\"accepted_values_fct_orders_c84bc2d2d5a92e71ac4e6501168d0bc1\") }}",
+   "unrendered_config": {
+    "alias": "accepted_values_fct_orders_c84bc2d2d5a92e71ac4e6501168d0bc1"
+   },
+   "metrics": [],
+   "checksum": {
+    "name": "none",
+    "checksum": ""
+   },
+   "language": "sql",
+   "contract": {
+    "alias_types": true,
+    "enforced": false
+   },
+   "config": {
+    "alias": "accepted_values_fct_orders_c84bc2d2d5a92e71ac4e6501168d0bc1",
+    "compute": null,
+    "database": null,
+    "schema": "dbt_test__audit",
+    "enabled": true,
+    "error_if": "!= 0",
+    "fail_calc": "count(*)",
+    "full_refresh": null,
+    "group": null,
+    "limit": null,
+    "meta": {},
+    "severity": "ERROR",
+    "store_failures": null,
+    "store_failures_as": null,
+    "sql_header": null,
+    "tags": [],
+    "warn_if": "!= 0",
+    "quoting": {
+     "database": true,
+     "identifier": true,
+     "schema": true,
+     "snowflake_ignore_case": false
+    },
+    "static_analysis": "baseline",
+    "where": null,
+    "materialized": "test"
+   },
+   "column_name": "order_status",
+   "attached_node": "model.analytics.fct_orders",
+   "test_metadata": {
+    "name": "accepted_values",
+    "kwargs": {
+     "column_name": "order_status",
+     "model": "{{ get_where_subquery(ref('fct_orders')) }}",
+     "values": [
+      "fulfilled",
+      "cancelled",
+      "in_progress"
+     ]
+    }
+   },
+   "file_key_name": "models.fct_orders",
+   "group": "finance",
+   "generated_sql_file": "target/generic_tests/accepted_values_fct_orders_c84bc2d2d5a92e71ac4e6501168d0bc1.sql"
+  },
+  "test.analytics.not_null_fct_orders_order_id.4e687af8d0": {
+   "resource_type": "test",
+   "unique_id": "test.analytics.not_null_fct_orders_order_id.4e687af8d0",
+   "database": "analytics",
+   "schema": "main_dbt_test__audit",
+   "name": "not_null_fct_orders_order_id",
+   "package_name": "analytics",
+   "fqn": [
+    "analytics",
+    "not_null_fct_orders_order_id"
+   ],
+   "path": "not_null_fct_orders_order_id.sql",
+   "original_file_path": "models/schema.yml",
+   "description": "",
+   "tags": [],
+   "classifiers": [],
+   "meta": {},
+   "alias": "not_null_fct_orders_order_id",
+   "columns": {},
+   "depends_on": {
+    "macros": [
+     "macro.dbt.test_not_null"
+    ],
+    "nodes": [
+     "model.analytics.fct_orders"
+    ],
+    "nodes_with_ref_location": [
+     [
+      "model.analytics.fct_orders",
+      {
+       "line": 1,
+       "col": 67,
+       "index": 66,
+       "file": "generic_tests/not_null_fct_orders_order_id.sql",
+       "expanded": null
+      }
+     ]
+    ]
+   },
+   "refs": [
+    {
+     "name": "fct_orders",
+     "package": null,
+     "version": null
+    }
+   ],
+   "sources": [],
+   "functions": [],
+   "raw_code": "{{ test_not_null(**_dbt_generic_test_kwargs) }}",
+   "unrendered_config": {},
+   "metrics": [],
+   "checksum": {
+    "name": "none",
+    "checksum": ""
+   },
+   "language": "sql",
+   "contract": {
+    "alias_types": true,
+    "enforced": false
+   },
+   "config": {
+    "alias": null,
+    "compute": null,
+    "database": null,
+    "schema": "dbt_test__audit",
+    "enabled": true,
+    "error_if": "!= 0",
+    "fail_calc": "count(*)",
+    "full_refresh": null,
+    "group": null,
+    "limit": null,
+    "meta": {},
+    "severity": "ERROR",
+    "store_failures": null,
+    "store_failures_as": null,
+    "sql_header": null,
+    "tags": [],
+    "warn_if": "!= 0",
+    "quoting": {
+     "database": true,
+     "identifier": true,
+     "schema": true,
+     "snowflake_ignore_case": false
+    },
+    "static_analysis": "baseline",
+    "where": null,
+    "materialized": "test"
+   },
+   "column_name": "order_id",
+   "attached_node": "model.analytics.fct_orders",
+   "test_metadata": {
+    "name": "not_null",
+    "kwargs": {
+     "column_name": "order_id",
+     "model": "{{ get_where_subquery(ref('fct_orders')) }}"
+    }
+   },
+   "file_key_name": "models.fct_orders",
+   "group": "finance",
+   "generated_sql_file": "target/generic_tests/not_null_fct_orders_order_id.sql"
+  },
+  "test.analytics.not_null_stg_orders_order_id.81cfe2fe64": {
+   "resource_type": "test",
+   "unique_id": "test.analytics.not_null_stg_orders_order_id.81cfe2fe64",
+   "database": "analytics",
+   "schema": "main_dbt_test__audit",
+   "name": "not_null_stg_orders_order_id",
+   "package_name": "analytics",
+   "fqn": [
+    "analytics",
+    "not_null_stg_orders_order_id"
+   ],
+   "path": "not_null_stg_orders_order_id.sql",
+   "original_file_path": "models/schema.yml",
+   "description": "",
+   "tags": [],
+   "classifiers": [],
+   "meta": {},
+   "alias": "not_null_stg_orders_order_id",
+   "columns": {},
+   "depends_on": {
+    "macros": [
+     "macro.dbt.test_not_null"
+    ],
+    "nodes": [
+     "model.analytics.stg_orders"
+    ],
+    "nodes_with_ref_location": [
+     [
+      "model.analytics.stg_orders",
+      {
+       "line": 1,
+       "col": 67,
+       "index": 66,
+       "file": "generic_tests/not_null_stg_orders_order_id.sql",
+       "expanded": null
+      }
+     ]
+    ]
+   },
+   "refs": [
+    {
+     "name": "stg_orders",
+     "package": null,
+     "version": null
+    }
+   ],
+   "sources": [],
+   "functions": [],
+   "raw_code": "{{ test_not_null(**_dbt_generic_test_kwargs) }}",
+   "unrendered_config": {},
+   "metrics": [],
+   "checksum": {
+    "name": "none",
+    "checksum": ""
+   },
+   "language": "sql",
+   "contract": {
+    "alias_types": true,
+    "enforced": false
+   },
+   "config": {
+    "alias": null,
+    "compute": null,
+    "database": null,
+    "schema": "dbt_test__audit",
+    "enabled": true,
+    "error_if": "!= 0",
+    "fail_calc": "count(*)",
+    "full_refresh": null,
+    "group": null,
+    "limit": null,
+    "meta": {},
+    "severity": "ERROR",
+    "store_failures": null,
+    "store_failures_as": null,
+    "sql_header": null,
+    "tags": [],
+    "warn_if": "!= 0",
+    "quoting": {
+     "database": true,
+     "identifier": true,
+     "schema": true,
+     "snowflake_ignore_case": false
+    },
+    "static_analysis": "baseline",
+    "where": null,
+    "materialized": "test"
+   },
+   "column_name": "order_id",
+   "attached_node": "model.analytics.stg_orders",
+   "test_metadata": {
+    "name": "not_null",
+    "kwargs": {
+     "column_name": "order_id",
+     "model": "{{ get_where_subquery(ref('stg_orders')) }}"
+    }
+   },
+   "file_key_name": "models.stg_orders",
+   "generated_sql_file": "target/generic_tests/not_null_stg_orders_order_id.sql"
+  },
+  "test.analytics.unique_fct_orders_order_id.523ddb6ce5": {
+   "resource_type": "test",
+   "unique_id": "test.analytics.unique_fct_orders_order_id.523ddb6ce5",
+   "database": "analytics",
+   "schema": "main_dbt_test__audit",
+   "name": "unique_fct_orders_order_id",
+   "package_name": "analytics",
+   "fqn": [
+    "analytics",
+    "unique_fct_orders_order_id"
+   ],
+   "path": "unique_fct_orders_order_id.sql",
+   "original_file_path": "models/schema.yml",
+   "description": "",
+   "tags": [],
+   "classifiers": [],
+   "meta": {},
+   "alias": "unique_fct_orders_order_id",
+   "columns": {},
+   "depends_on": {
+    "macros": [
+     "macro.dbt.test_unique"
+    ],
+    "nodes": [
+     "model.analytics.fct_orders"
+    ],
+    "nodes_with_ref_location": [
+     [
+      "model.analytics.fct_orders",
+      {
+       "line": 1,
+       "col": 65,
+       "index": 64,
+       "file": "generic_tests/unique_fct_orders_order_id.sql",
+       "expanded": null
+      }
+     ]
+    ]
+   },
+   "refs": [
+    {
+     "name": "fct_orders",
+     "package": null,
+     "version": null
+    }
+   ],
+   "sources": [],
+   "functions": [],
+   "raw_code": "{{ test_unique(**_dbt_generic_test_kwargs) }}",
+   "unrendered_config": {},
+   "metrics": [],
+   "checksum": {
+    "name": "none",
+    "checksum": ""
+   },
+   "language": "sql",
+   "contract": {
+    "alias_types": true,
+    "enforced": false
+   },
+   "config": {
+    "alias": null,
+    "compute": null,
+    "database": null,
+    "schema": "dbt_test__audit",
+    "enabled": true,
+    "error_if": "!= 0",
+    "fail_calc": "count(*)",
+    "full_refresh": null,
+    "group": null,
+    "limit": null,
+    "meta": {},
+    "severity": "ERROR",
+    "store_failures": null,
+    "store_failures_as": null,
+    "sql_header": null,
+    "tags": [],
+    "warn_if": "!= 0",
+    "quoting": {
+     "database": true,
+     "identifier": true,
+     "schema": true,
+     "snowflake_ignore_case": false
+    },
+    "static_analysis": "baseline",
+    "where": null,
+    "materialized": "test"
+   },
+   "column_name": "order_id",
+   "attached_node": "model.analytics.fct_orders",
+   "test_metadata": {
+    "name": "unique",
+    "kwargs": {
+     "column_name": "order_id",
+     "model": "{{ get_where_subquery(ref('fct_orders')) }}"
+    }
+   },
+   "file_key_name": "models.fct_orders",
+   "group": "finance",
+   "generated_sql_file": "target/generic_tests/unique_fct_orders_order_id.sql"
+  },
+  "test.analytics.unique_stg_orders_order_id.e3b841c71a": {
+   "resource_type": "test",
+   "unique_id": "test.analytics.unique_stg_orders_order_id.e3b841c71a",
+   "database": "analytics",
+   "schema": "main_dbt_test__audit",
+   "name": "unique_stg_orders_order_id",
+   "package_name": "analytics",
+   "fqn": [
+    "analytics",
+    "unique_stg_orders_order_id"
+   ],
+   "path": "unique_stg_orders_order_id.sql",
+   "original_file_path": "models/schema.yml",
+   "description": "",
+   "tags": [],
+   "classifiers": [],
+   "meta": {},
+   "alias": "unique_stg_orders_order_id",
+   "columns": {},
+   "depends_on": {
+    "macros": [
+     "macro.dbt.test_unique"
+    ],
+    "nodes": [
+     "model.analytics.stg_orders"
+    ],
+    "nodes_with_ref_location": [
+     [
+      "model.analytics.stg_orders",
+      {
+       "line": 1,
+       "col": 65,
+       "index": 64,
+       "file": "generic_tests/unique_stg_orders_order_id.sql",
+       "expanded": null
+      }
+     ]
+    ]
+   },
+   "refs": [
+    {
+     "name": "stg_orders",
+     "package": null,
+     "version": null
+    }
+   ],
+   "sources": [],
+   "functions": [],
+   "raw_code": "{{ test_unique(**_dbt_generic_test_kwargs) }}",
+   "unrendered_config": {},
+   "metrics": [],
+   "checksum": {
+    "name": "none",
+    "checksum": ""
+   },
+   "language": "sql",
+   "contract": {
+    "alias_types": true,
+    "enforced": false
+   },
+   "config": {
+    "alias": null,
+    "compute": null,
+    "database": null,
+    "schema": "dbt_test__audit",
+    "enabled": true,
+    "error_if": "!= 0",
+    "fail_calc": "count(*)",
+    "full_refresh": null,
+    "group": null,
+    "limit": null,
+    "meta": {},
+    "severity": "ERROR",
+    "store_failures": null,
+    "store_failures_as": null,
+    "sql_header": null,
+    "tags": [],
+    "warn_if": "!= 0",
+    "quoting": {
+     "database": true,
+     "identifier": true,
+     "schema": true,
+     "snowflake_ignore_case": false
+    },
+    "static_analysis": "baseline",
+    "where": null,
+    "materialized": "test"
+   },
+   "column_name": "order_id",
+   "attached_node": "model.analytics.stg_orders",
+   "test_metadata": {
+    "name": "unique",
+    "kwargs": {
+     "column_name": "order_id",
+     "model": "{{ get_where_subquery(ref('stg_orders')) }}"
+    }
+   },
+   "file_key_name": "models.stg_orders",
+   "generated_sql_file": "target/generic_tests/unique_stg_orders_order_id.sql"
+  }
+ },
+ "sources": {
+  "source.analytics.raw.orders": {
+   "unique_id": "source.analytics.raw.orders",
+   "database": "analytics",
+   "schema": "main",
+   "name": "orders",
+   "package_name": "analytics",
+   "fqn": [
+    "analytics",
+    "raw",
+    "orders"
+   ],
+   "path": "models/sources.yml",
+   "original_file_path": "models/sources.yml",
+   "description": "Raw orders supplied to the staging layer.",
+   "tags": [],
+   "classifiers": [],
+   "meta": {},
+   "relation_name": "\"analytics\".\"main\".\"raw_orders\"",
+   "identifier": "raw_orders",
+   "source_name": "raw",
+   "columns": {
+    "order_id": {
+     "name": "order_id",
+     "description": "Source order identifier.",
+     "constraints": [],
+     "meta": {},
+     "tags": [],
+     "config": {}
+    },
+    "booked_date": {
+     "name": "booked_date",
+     "description": "Source booking date.",
+     "constraints": [],
+     "meta": {},
+     "tags": [],
+     "config": {}
+    },
+    "order_date": {
+     "name": "order_date",
+     "description": "Source recognition date.",
+     "constraints": [],
+     "meta": {},
+     "tags": [],
+     "config": {}
+    },
+    "promised_date": {
+     "name": "promised_date",
+     "description": "Source promised delivery date.",
+     "constraints": [],
+     "meta": {},
+     "tags": [],
+     "config": {}
+    },
+    "delivered_date": {
+     "name": "delivered_date",
+     "description": "Source actual delivery date.",
+     "constraints": [],
+     "meta": {},
+     "tags": [],
+     "config": {}
+    },
+    "order_status": {
+     "name": "order_status",
+     "description": "Source order state.",
+     "constraints": [],
+     "meta": {},
+     "tags": [],
+     "config": {}
+    },
+    "booked_revenue": {
+     "name": "booked_revenue",
+     "description": "Source booked revenue.",
+     "constraints": [],
+     "meta": {},
+     "tags": [],
+     "config": {}
+    },
+    "recognized_revenue": {
+     "name": "recognized_revenue",
+     "description": "Source recognized revenue.",
+     "constraints": [],
+     "meta": {},
+     "tags": [],
+     "config": {}
+    },
+    "customer_id": {
+     "name": "customer_id",
+     "description": "Source customer identifier.",
+     "constraints": [],
+     "meta": {
+      "sensitive": true
+     },
+     "tags": [],
+     "config": {
+      "meta": {
+       "sensitive": true
+      }
+     }
+    },
+    "sku": {
+     "name": "sku",
+     "description": "Source product stock-keeping unit.",
+     "constraints": [],
+     "meta": {},
+     "tags": [],
+     "config": {}
+    },
+    "ordered_quantity": {
+     "name": "ordered_quantity",
+     "description": "Source ordered unit count.",
+     "constraints": [],
+     "meta": {},
+     "tags": [],
+     "config": {}
+    },
+    "available_inventory": {
+     "name": "available_inventory",
+     "description": "Source available unit count.",
+     "constraints": [],
+     "meta": {},
+     "tags": [],
+     "config": {}
+    },
+    "work_in_progress": {
+     "name": "work_in_progress",
+     "description": "Source work-in-progress unit count.",
+     "constraints": [],
+     "meta": {},
+     "tags": [],
+     "config": {}
+    }
+   },
+   "config": {
+    "enabled": true,
+    "event_time": null,
+    "meta": {},
+    "freshness": {
+     "error_after": {
+      "count": null,
+      "period": null
+     },
+     "warn_after": {
+      "count": null,
+      "period": null
+     }
+    },
+    "tags": [],
+    "loaded_at_field": null,
+    "loaded_at_query": null,
+    "static_analysis": "baseline",
+    "schema_origin": "remote"
+   },
+   "source_description": "Warehouse relations loaded before dbt transformations.",
+   "unrendered_config": {
+    "loaded_at_field": null,
+    "loaded_at_query": null,
+    "meta": {},
+    "tags": []
+   },
+   "unrendered_schema": "main",
+   "loader": "",
+   "freshness": {
+    "error_after": {
+     "count": null,
+     "period": null
+    },
+    "warn_after": {
+     "count": null,
+     "period": null
+    }
+   },
+   "external": null,
+   "resource_type": "source"
+  }
+ },
+ "macros": {},
+ "unit_tests": {},
+ "docs": {
+  "doc.dbt.__overview__": {
+   "name": "__overview__",
+   "package_name": "dbt",
+   "path": "overview.md",
+   "original_file_path": "docs/overview.md",
+   "unique_id": "doc.dbt.__overview__",
+   "block_contents": "### Welcome!\n\nWelcome to the auto-generated documentation for your dbt project!\n\n### Navigation\n\nYou can use the `Project` and `Database` navigation tabs on the left side of the window to explore the models in your project.\n\n#### Project Tab\nThe `Project` tab mirrors the directory structure of your dbt project. In this tab, you can see all of the models defined in your dbt project, as well as models imported from dbt packages.\n\n#### Database Tab\nThe `Database` tab also exposes your models, but in a format that looks more like a database explorer. This view shows relations (tables and views) grouped into database schemas. Note that ephemeral models are _not_ shown in this interface, as they do not exist in the database.\n\n### Graph Exploration\nYou can click the blue icon on the bottom-right corner of the page to view the lineage graph of your models.\n\nOn model pages, you'll see the immediate parents and children of the model you're exploring. By clicking the `Expand` button at the top-right of this lineage pane, you'll be able to see all of the models that are used to build, or are built from, the model you're exploring.\n\nOnce expanded, you'll be able to use the `--select` and `--exclude` model selection syntax to filter the models in the graph. For more information on model selection, check out the [dbt docs](https://docs.getdbt.com/docs/model-selection-syntax).\n\nNote that you can also right-click on models to interactively filter and explore the graph.\n\n---\n\n### More information\n\n- [What is dbt](https://docs.getdbt.com/docs/introduction)?\n- Read the [dbt viewpoint](https://docs.getdbt.com/docs/viewpoint)\n- [Installation](https://docs.getdbt.com/docs/installation)\n- Join the [dbt Community](https://www.getdbt.com/community/) for questions and discussion",
+   "resource_type": "doc"
+  }
+ },
+ "semantic_models": {},
+ "saved_queries": {},
+ "exposures": {
+  "exposure.analytics.weekly_revenue": {
+   "unique_id": "exposure.analytics.weekly_revenue",
+   "name": "weekly_revenue",
+   "package_name": "analytics",
+   "fqn": [
+    "analytics",
+    "weekly_revenue"
+   ],
+   "path": "exposures.yml",
+   "original_file_path": "models/exposures.yml",
+   "description": "Power BI report that finance uses in the weekly revenue review.",
+   "tags": [],
+   "classifiers": [],
+   "meta": {},
+   "depends_on": {
+    "macros": [],
+    "nodes": [
+     "model.analytics.fct_orders"
+    ],
+    "nodes_with_ref_location": [
+     [
+      "model.analytics.fct_orders",
+      {
+       "line": 11,
+       "col": 9,
+       "index": 289,
+       "file": "models/exposures.yml",
+       "expanded": null
+      }
+     ]
+    ]
+   },
+   "refs": [
+    {
+     "name": "fct_orders",
+     "package": null,
+     "version": null
+    }
+   ],
+   "sources": [],
+   "unrendered_config": {},
+   "metrics": [],
+   "created_at": 1797223657.0,
+   "owner": {
+    "email": "finance@example.com",
+    "name": "Finance Analytics"
+   },
+   "label": "Weekly Revenue",
+   "maturity": "high",
+   "type": "dashboard",
+   "url": "https://app.powerbi.com/groups/finance/reports/weekly-revenue",
+   "config": {
+    "enabled": true,
+    "meta": {},
+    "tags": []
+   },
+   "resource_type": "exposure"
+  }
+ },
+ "metrics": {},
+ "functions": {},
+ "child_map": {
+  "exposure.analytics.weekly_revenue": [],
+  "model.analytics.duplicate_orders": [],
+  "model.analytics.ephemeral_order_keys": [],
+  "model.analytics.fct_orders": [
+   "exposure.analytics.weekly_revenue",
+   "test.analytics.accepted_values_fct_orders_order_status__fulfilled__cancelled__in_progress.d806b48b8b",
+   "test.analytics.not_null_fct_orders_order_id.4e687af8d0",
+   "test.analytics.unique_fct_orders_order_id.523ddb6ce5"
+  ],
+  "model.analytics.stg_orders": [
+   "model.analytics.duplicate_orders",
+   "model.analytics.fct_orders",
+   "test.analytics.not_null_stg_orders_order_id.81cfe2fe64",
+   "test.analytics.unique_stg_orders_order_id.e3b841c71a"
+  ],
+  "model.shared_models.shared_calendar": [],
+  "seed.analytics.raw_orders": [
+   "model.analytics.ephemeral_order_keys"
+  ],
+  "source.analytics.raw.orders": [
+   "model.analytics.stg_orders"
+  ],
+  "test.analytics.accepted_values_fct_orders_order_status__fulfilled__cancelled__in_progress.d806b48b8b": [],
+  "test.analytics.not_null_fct_orders_order_id.4e687af8d0": [],
+  "test.analytics.not_null_stg_orders_order_id.81cfe2fe64": [],
+  "test.analytics.unique_fct_orders_order_id.523ddb6ce5": [],
+  "test.analytics.unique_stg_orders_order_id.e3b841c71a": []
+ },
+ "parent_map": {
+  "exposure.analytics.weekly_revenue": [
+   "model.analytics.fct_orders"
+  ],
+  "model.analytics.duplicate_orders": [
+   "model.analytics.stg_orders"
+  ],
+  "model.analytics.ephemeral_order_keys": [
+   "seed.analytics.raw_orders"
+  ],
+  "model.analytics.fct_orders": [
+   "model.analytics.stg_orders"
+  ],
+  "model.analytics.stg_orders": [
+   "source.analytics.raw.orders"
+  ],
+  "model.shared_models.shared_calendar": [],
+  "seed.analytics.raw_orders": [],
+  "source.analytics.raw.orders": [],
+  "test.analytics.accepted_values_fct_orders_order_status__fulfilled__cancelled__in_progress.d806b48b8b": [
+   "model.analytics.fct_orders"
+  ],
+  "test.analytics.not_null_fct_orders_order_id.4e687af8d0": [
+   "model.analytics.fct_orders"
+  ],
+  "test.analytics.not_null_stg_orders_order_id.81cfe2fe64": [
+   "model.analytics.stg_orders"
+  ],
+  "test.analytics.unique_fct_orders_order_id.523ddb6ce5": [
+   "model.analytics.fct_orders"
+  ],
+  "test.analytics.unique_stg_orders_order_id.e3b841c71a": [
+   "model.analytics.stg_orders"
+  ]
+ },
+ "group_map": {
+  "finance": [
+   "model.analytics.fct_orders"
+  ]
+ },
+ "disabled": {
+  "model.analytics.disabled_orders": [
+   {
+    "unique_id": "model.analytics.disabled_orders",
+    "database": "analytics",
+    "schema": "main",
+    "name": "disabled_orders",
+    "package_name": "analytics",
+    "fqn": [
+     "analytics",
+     "staging",
+     "disabled_orders"
+    ],
+    "path": "staging/disabled_orders.sql",
+    "original_file_path": "models/staging/disabled_orders.sql",
+    "description": "",
+    "tags": [],
+    "classifiers": [],
+    "meta": {},
+    "alias": "disabled_orders",
+    "relation_name": "\"analytics\".\"main\".\"disabled_orders\"",
+    "columns": {},
+    "depends_on": {
+     "macros": [],
+     "nodes": [],
+     "nodes_with_ref_location": []
+    },
+    "refs": [],
+    "sources": [],
+    "functions": [],
+    "raw_code": "{{ config(enabled=false) }}\nselect * from {{ ref('raw_orders') }}",
+    "unrendered_config": {
+     "enabled": false
+    },
+    "metrics": [],
+    "checksum": {
+     "name": "sha256",
+     "checksum": "6ca040e098485ebf182ee5e9d45fa3784d887fc66297ead60353a07ae8560466"
+    },
+    "language": "sql",
+    "contract": {
+     "alias_types": true,
+     "enforced": false
+    },
+    "access": "protected",
+    "config": {
+     "enabled": false,
+     "alias": null,
+     "database": null,
+     "schema": null,
+     "tags": [],
+     "meta": {},
+     "group": null,
+     "materialized": "view",
+     "incremental_strategy": null,
+     "batch_size": null,
+     "lookback": 1,
+     "begin": null,
+     "persist_docs": {},
+     "post-hook": [],
+     "pre-hook": [],
+     "quoting": {
+      "database": true,
+      "identifier": true,
+      "schema": true,
+      "snowflake_ignore_case": false
+     },
+     "column_types": {},
+     "full_refresh": null,
+     "unique_key": null,
+     "on_schema_change": null,
+     "on_configuration_change": "apply",
+     "on_error": null,
+     "grants": {},
+     "packages": [],
+     "docs": {
+      "show": true,
+      "node_color": null
+     },
+     "contract": {
+      "alias_types": true,
+      "enforced": false
+     },
+     "event_time": null,
+     "concurrent_batches": null,
+     "access": "protected",
+     "static_analysis": "baseline",
+     "freshness": null,
+     "latest_version_pointer": {
+      "enabled": null,
+      "alias": null
+     }
+    },
+    "version": null,
+    "latest_version": null,
+    "constraints": [],
+    "primary_key": [],
+    "resource_type": "model"
+   }
+  ]
+ },
+ "selectors": {},
+ "groups": {
+  "group.analytics.finance": {
+   "name": "finance",
+   "description": null,
+   "package_name": "analytics",
+   "path": "schema.yml",
+   "original_file_path": "models/schema.yml",
+   "unique_id": "group.analytics.finance",
+   "owner": {
+    "email": "finance@example.com",
+    "name": "Finance Analytics"
+   },
+   "config": {
+    "meta": {}
+   },
+   "resource_type": "group"
+  }
+ }
+}

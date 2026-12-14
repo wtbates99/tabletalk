@@ -250,6 +250,14 @@ MUST_REJECT = [
     f"select order_id from {FCT}; select 1",
     f"select nope from {FCT}",
     f"select f.nope from {FCT} f",
+    # CTE chains: a column must come through the relation actually selected from.
+    f"with a as (select order_id from {FCT}), b as (select customer_id from a) "
+    "select order_id from b",
+    f"with a as (select order_id, customer_id from {FCT}), b as (select order_id, customer_id "
+    "from a) select order_id from b",
+    f"with a as (select order_id from {FCT}), b as (select order_id from a) "
+    "select order_date from b",
+    f"select order_id from {FCT} a join {FCT} b on a.order_id = b.order_id",
 ]
 
 MUST_ACCEPT = [
@@ -274,6 +282,12 @@ MUST_ACCEPT = [
     f"select order_date, sum(recognized_revenue) as total from {FCT} group by order_date "
     "having total > 0 order by total",
     f"select order_id, row_number() over (order by order_date) as r from {FCT}",
+    # Unqualified columns in a CTE that reads another CTE, and in the final select.
+    f"with daily as (select order_date, recognized_revenue from {FCT}), "
+    "totals as (select order_date, sum(recognized_revenue) as total from daily "
+    "group by order_date) select order_date, total from totals",
+    f"select order_id from {FCT} o where exists "
+    f"(select 1 from {FCT} i where i.order_id = o.order_id and recognized_revenue > 0)",
 ]
 
 

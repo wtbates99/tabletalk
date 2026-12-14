@@ -4,7 +4,7 @@ build-backend = "hatchling.build"
 
 [project]
 name = "tabletalk"
-version = "0.8.0"
+version = "0.9.0"
 description = "Trusted data agents on dbt: exposure-scoped agents, deterministic monitors, receipts, and evals"
 dynamic = ["readme"]
 requires-python = ">=3.11"
@@ -49,6 +49,7 @@ tabletalk = "tabletalk.cli:cli"
 
 [project.urls]
 Homepage   = "https://github.com/wtbates99/tabletalk"
+Documentation = "https://wtbates99.github.io/tabletalk/"
 Repository = "https://github.com/wtbates99/tabletalk"
 Changelog  = "https://github.com/wtbates99/tabletalk/blob/main/CHANGELOG.md"
 Issues     = "https://github.com/wtbates99/tabletalk/issues"

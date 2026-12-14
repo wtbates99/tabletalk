@@ -27,6 +27,7 @@
 | `tabletalk score` | Score each agent's readiness (0–100) with the fixes worth the most points. |
 | `tabletalk mcp` | Serve locked agents to MCP clients over stdio. Needs `tabletalk[mcp]`. |
 | `tabletalk doctor` | Validate artifacts, target access, selectors, and eval coverage. |
+| `tabletalk catalog` | Build `catalog.json` from the warehouse's information schema, for dbt setups that write none (such as dbt Fusion). Reads column names and types only. |
 | `tabletalk monitor run NAME` | Evaluate one monitor window, update incidents, investigate breaches with the monitor's agent, and publish alerts. |
 | `tabletalk monitor backtest NAME --from TS --to TS` | Replay a monitor's deterministic checks over a range with no model and no publishing. |
 
@@ -42,7 +43,14 @@
 `tabletalk ask` accepts `--cache-policy` and `--format json`. The JSON output is
 the receipt. Receipts are stored in `.tabletalk/receipts/`. An agent that lists
 `tools` answers through the tool loop instead; its receipt
-(`tabletalk.agent-run/v1`) is stored in `.tabletalk/runs/agent/`.
+(`tabletalk.agent-run/v1`) is stored in `.tabletalk/runs/agent/`. For those
+agents, `--context NAME=VALUE` (repeatable) fills `$context` prefetch arguments,
+and `--follow-up RUN_ID` continues the conversation of a stored run.
+
+`tabletalk catalog` writes to the configured `dbt.catalog` path, or next to the
+manifest. It refuses to replace a `catalog.json` that dbt wrote unless you pass
+`--force`; `--output PATH` writes elsewhere. Rerun it after models change
+columns. It lists manifest relations it could not find in the warehouse.
 
 `tabletalk monitor run` takes `--window-end` (a window boundary with a UTC
 offset) or `--as-of` (the latest settled window at that time; the default is

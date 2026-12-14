@@ -532,3 +532,223 @@ def test_search_models_finds_in_scope_models_by_keyword(project: Project) -> Non
     agent = project.agent("line-leader").resolve(project.manifest)
     in_scope = {node.name for node in agent.nodes}
     assert {item["model"] for item in found["models"]} <= in_scope
+
+
+JOIN_TOOL_YAML = """
+schema_version: tabletalk.tool/v1
+name: output_with_downtime
+description: Good units per hour on one line, with any unplanned downtime reason that hour.
+models: [fct_line_output, {second}]
+parameters:
+  line_id: {{type: string, description: "Line identifier, for example L1."}}
+sql: |
+  select o.produced_at, o.units_good, d.{reason} as reason_code
+  from fct_line_output o
+  left join {second} d
+    on d.line_id = o.line_id
+   and d.{start} < o.produced_at + interval 1 hour
+   and d.{end} > o.produced_at
+  where o.line_id = :line_id and o.produced_at >= '2026-03-10 19:00:00'
+    and o.produced_at < '2026-03-10 21:00:00'
+  order by o.produced_at
+"""
+
+
+def add_tool_to_agent(project: Project, name: str) -> None:
+    import yaml
+
+    path = project.root / "agents" / "line-leader.yaml"
+    agent = yaml.safe_load(path.read_text())
+    agent["tools"] = [*agent["tools"], name]
+    path.write_text(yaml.safe_dump(agent, sort_keys=False))
+
+
+def test_a_tool_joining_two_models_runs_through_the_agent(project: Project) -> None:
+    (project.root / "tools" / "output_with_downtime.yaml").write_text(
+        JOIN_TOOL_YAML.format(
+            second="fct_downtime_events", start="started_at", end="ended_at", reason="reason_code"
+        )
+    )
+    add_tool_to_agent(project, "output_with_downtime")
+    model = Scripted(
+        tool_turn("c1", "output_with_downtime", {"line_id": "L1"}),
+        final_turn({"answer": "L1 lost output to downtime.", "claims": []}),
+    )
+    receipt = ask(project, "line-leader", "Why was L1 low at 14:00?", llm=model)
+
+    [run] = receipt.tool_runs
+    assert run.status == "ok", run.error
+    assert run.rows and {"produced_at", "units_good", "reason_code"} <= set(run.rows[0])
+    assert any(row["reason_code"] for row in run.rows)
+
+
+def test_a_tool_reading_a_model_outside_the_agent_scope_is_rejected(project: Project) -> None:
+    from tabletalk.agentic.spec import SpecError
+
+    (project.root / "tools" / "output_with_downtime.yaml").write_text(
+        JOIN_TOOL_YAML.format(
+            second="dim_planned_downtime", start="starts_at", end="ends_at", reason="activity"
+        )
+    )
+    add_tool_to_agent(project, "output_with_downtime")
+    with pytest.raises(SpecError, match="dim_planned_downtime.*outside agent line-leader"):
+        ask(project, "line-leader", "Anything planned on L1?", llm=Scripted())
+
+
+def set_prefetch(project: Project, prefetch: list[dict[str, Any]]) -> None:
+    import yaml
+
+    path = project.root / "agents" / "line-leader.yaml"
+    agent = yaml.safe_load(path.read_text())
+    agent["prefetch"] = prefetch
+    path.write_text(yaml.safe_dump(agent, sort_keys=False))
+
+
+DOWNTIME_PREFETCH = {
+    "tool": "line_downtime",
+    "args": {"line_id": "$context.line_id", "start": "2026-03-10T19:00:00", "end": "$now"},
+}
+
+
+def test_prefetch_puts_a_snapshot_in_front_of_the_model(project: Project) -> None:
+    set_prefetch(project, [DOWNTIME_PREFETCH])
+    model = Scripted(
+        final_turn(
+            {
+                "answer": "L1 was stopped 42 minutes by a conveyor jam.",
+                "claims": [
+                    {
+                        "text": "L1 stopped 42 minutes",
+                        "evidence": [{"row": 0, "column": "downtime_minutes"}],
+                    }
+                ],
+            }
+        )
+    )
+    receipt = ask(project, "line-leader", "Anything wrong?", llm=model, context={"line_id": "L1"})
+
+    assert receipt.trust == "grounded", receipt.problems
+    [run] = receipt.tool_runs
+    assert run.origin == "prefetch" and run.arguments["line_id"] == "L1"
+    assert receipt.context == {"line_id": "L1"}
+    snapshot = model.requests[0][1]
+    assert snapshot["role"] == "system" and '"evidence_row": 0' in snapshot["content"]
+    assert model.requests[0][-1] == {"role": "user", "content": "Anything wrong?"}
+
+
+def test_prefetch_needs_its_context_and_the_tools_arguments(project: Project) -> None:
+    from tabletalk.agentic.spec import SpecError
+
+    set_prefetch(project, [DOWNTIME_PREFETCH])
+    with pytest.raises(ValueError, match="needs context 'line_id'"):
+        ask(project, "line-leader", "Anything wrong?", llm=Scripted())
+
+    set_prefetch(project, [{"tool": "line_downtime", "args": {"line_id": "L1"}}])
+    with pytest.raises(SpecError, match="needs arguments end, line_id, start"):
+        ask(project, "line-leader", "Anything wrong?", llm=Scripted())
+
+
+def test_history_is_sent_stored_and_followed_up(project: Project) -> None:
+    from tabletalk.agentic.chat import follow_up_history, load_run
+
+    answer = {"answer": "No downtime data was needed.", "claims": []}
+    first = ask(project, "line-leader", "Which lines exist?", llm=Scripted(final_turn(answer)))
+    history = follow_up_history(load_run(project, first.run_id))
+    assert history == [
+        {"role": "user", "content": "Which lines exist?"},
+        {"role": "assistant", "content": first.answer},
+    ]
+
+    model = Scripted(final_turn(answer))
+    second = ask(project, "line-leader", "And L2?", llm=model, history=history)
+    sent = model.requests[0]
+    assert sent[-3:] == [*history, {"role": "user", "content": "And L2?"}]
+    assert "not evidence" in sent[-4]["content"]
+    assert second.history == history and second.run_id != first.run_id
+
+    with pytest.raises(ValueError, match=r"history\[0\]"):
+        ask(
+            project,
+            "line-leader",
+            "x",
+            llm=Scripted(),
+            history=[{"role": "system", "content": "x"}],
+        )
+
+
+JAM_ANSWER = {
+    "answer": "L1 was stopped 42 minutes by a conveyor jam.",
+    "claims": [
+        {"text": "L1 stopped 42 minutes", "evidence": [{"row": 0, "column": "downtime_minutes"}]}
+    ],
+}
+STAFFING_ANSWER = {"answer": "No staffing data is modeled, so I cannot tell.", "claims": []}
+
+
+def eval_model() -> Scripted:
+    return Scripted(
+        tool_turn(
+            "c1",
+            "line_downtime",
+            {"line_id": "L1", "start": "2026-03-10T19:00:00", "end": "2026-03-10T20:00:00"},
+        ),
+        final_turn(JAM_ANSWER),
+        final_turn(STAFFING_ANSWER),
+    )
+
+
+def test_agent_eval_suite_checks_the_receipt(project: Project) -> None:
+    from tabletalk.agentic.evals import load_agent_eval, run_agent_suite
+
+    suite = load_agent_eval(project.root / "evals" / "line-leader.yaml")
+    result = run_agent_suite(project, suite, llm=eval_model())
+    assert result.passed, [(c.name, c.error, c.checks) for c in result.cases]
+    assert [case.name for case in result.cases] == [
+        "finds-the-conveyor-jam",
+        "says-staffing-is-not-modeled",
+    ]
+    jam = result.cases[0]
+    assert {check.name for check in jam.checks} >= {
+        "trust",
+        "called:line_downtime",
+        "evidence:downtime_minutes=42",
+    }
+
+    wrong = Scripted(final_turn({"answer": "It was a staffing problem.", "claims": []}))
+    failed = run_agent_suite(project, suite, case_name="finds-the-conveyor-jam", llm=wrong)
+    checks = {check.name: check.passed for check in failed.cases[0].checks}
+    assert checks == {
+        "trust": True,
+        "called:line_downtime": False,
+        "contains:conveyor": False,
+        "evidence:reason_code=CONVEYOR_JAM": False,
+        "evidence:downtime_minutes=42": False,
+    }
+
+
+def test_eval_run_cli_replays_agent_evals_offline(project: Project) -> None:
+    from click.testing import CliRunner
+
+    from tabletalk.agentic.chat import model_identity
+    from tabletalk.agentic.evals import load_agent_eval, run_agent_suite
+    from tabletalk.cli import cli
+
+    store = CallStore(project._inference_directory(project._inference_config()))
+    recording = RecordedLLM(
+        eval_model,
+        store=store,
+        policy=CachePolicy.WRITE_ONLY,
+        model_identity=model_identity(project),
+    )
+    suite = load_agent_eval(project.root / "evals" / "line-leader.yaml")
+    assert run_agent_suite(project, suite, llm=recording).passed
+
+    result = CliRunner().invoke(
+        cli, ["eval", "run", "line-leader", "--cache-policy", "replay", "--format", "json"]
+    )
+    assert result.exit_code == 0, result.output
+    report = json.loads(result.output)
+    assert report["summary"]["passed"] == report["summary"]["trials"] == 2  # two cases
+
+    doctor = CliRunner().invoke(cli, ["doctor", "--no-connect"])
+    assert "PASS eval-coverage:line-leader: 1 result-verifying case" in doctor.output

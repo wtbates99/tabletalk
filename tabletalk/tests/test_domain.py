@@ -160,6 +160,28 @@ def test_project_migration_adds_schema_versions_deterministically(tmp_path: Path
     )
 
 
+def test_migration_leaves_tool_agents_and_agent_evals_alone(tmp_path: Path) -> None:
+    (tmp_path / "agents").mkdir()
+    (tmp_path / "evals").mkdir()
+    (tmp_path / "tabletalk.yaml").write_text(
+        "schema_version: tabletalk.project/v1\ndbt: {}\nllm: {}\n"
+    )
+    agent = "name: line-leader\ndescription: Lines.\nexposure: board\ntools: [t]\n"
+    (tmp_path / "agents" / "line-leader.yaml").write_text(agent)
+    agent_eval = (
+        "schema_version: tabletalk.agent-eval/v1\nname: core\nagent: line-leader\n"
+        "cases:\n- name: one\n  question: One?\n"
+    )
+    (tmp_path / "evals" / "line-leader.yaml").write_text(agent_eval)
+
+    assert migrate_project(tmp_path) == (tmp_path / "agents" / "line-leader.yaml",)
+    assert (
+        yaml.safe_load((tmp_path / "agents" / "line-leader.yaml").read_text())["schema_version"]
+        == "tabletalk.agent/v1"
+    )
+    assert (tmp_path / "evals" / "line-leader.yaml").read_text() == agent_eval
+
+
 def proposed_file() -> ProposedFile:
     content = "schema_version: tabletalk.agent/v1\nname: revenue\nselect:\n  - group:finance\n"
     source = evidence()

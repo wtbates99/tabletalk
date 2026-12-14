@@ -53,7 +53,7 @@ the tool loop. It may also set `monitors`, `can`, `cannot_yet`, `sql` (allow the
 guarded SQL tool; default false), and `max_tool_rounds` (default 6).
 
 Tools live in `tools/*.yaml` (`tabletalk.tool/v1`): one parameterized,
-read-only query on one dbt model. Monitors live in `monitors/*.yaml`
+read-only query on the dbt models it lists. Monitors live in `monitors/*.yaml`
 (`tabletalk.monitor/v1`). Set `tools_dir` or `monitors_dir` in
 `tabletalk.yaml` to use other folders. See `examples/dbt-operations` and the
 [design](design/agents-tools-monitors.md) for every field.
@@ -67,6 +67,16 @@ agent files use selectors. They do not copy dbt metadata.
 Supported selectors are `group:`, `tag:`, `model:`, `source:`, `path:`, and
 `package:`. Lineage expansion never grants access to a source. Ephemeral and
 disabled models are not queryable.
+
+## dbt Fusion
+
+TableTalk reads `manifest.json` from dbt-core and from the dbt Fusion engine
+(tested with Fusion 2.0 on the examples: same resources, lineage, tests,
+exposures, and SQL guard results). Fusion does not write `catalog.json`, so
+TableTalk would know only the columns documented in dbt YAML, and a query on an
+undocumented column would be rejected. Run `tabletalk catalog` after
+`dbt build` to read column names and types from the warehouse's information
+schema into `catalog.json`. It reads metadata only, never table data.
 
 ## Agent policy
 

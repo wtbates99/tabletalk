@@ -505,9 +505,10 @@ class Manifest:
                 group=str(group_name) if group_name else None,
                 owner=str(owner) if owner else None,
                 access=str(raw.get("access")) if raw.get("access") else None,
+                # dbt Fusion leaves a seed's materialization unset; dbt-core says "seed".
                 materialized=str(config.get("materialized"))
                 if config.get("materialized")
-                else None,
+                else ("seed" if raw.get("resource_type") == "seed" else None),
                 meta={**dict(config.get("meta") or {}), **dict(raw.get("meta") or {})},
                 constraints=tuple(
                     v

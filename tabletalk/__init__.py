@@ -6,7 +6,7 @@ from tabletalk.manifest import Manifest, Node
 from tabletalk.project import Project
 from tabletalk.traces import Trace
 
-__version__ = "0.8.0"
+__version__ = "0.9.0"
 
 __all__ = [
     "Agent",

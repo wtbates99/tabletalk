@@ -5,8 +5,9 @@
 Please report vulnerabilities privately. Do not open a public issue with a
 working exploit.
 
-- Email [wbates@palanbates.com](mailto:wbates@palanbates.com) with "TableTalk
-  security" in the subject.
+- Use [Report a vulnerability](https://github.com/wtbates99/tabletalk/security/advisories/new)
+  on GitHub, or email [wbates@palanbates.com](mailto:wbates@palanbates.com) with
+  "TableTalk security" in the subject.
 - Describe the class of issue, the affected version or commit, and how to
   reproduce it. A failing test against `tabletalk/tests/test_sql_guard.py` or
   `tabletalk/tests/test_agentic_scenarios.py` is the most useful form.

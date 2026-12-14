@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import json
 import re
 from datetime import UTC, datetime
 from pathlib import Path
@@ -9,6 +10,7 @@ from typing import Any, Literal
 
 from pydantic import BaseModel, ConfigDict
 
+from tabletalk.agentic import tools as toolkit
 from tabletalk.agentic.loop import (
     ANSWER_SCHEMA,
     AgentLoop,
@@ -18,11 +20,12 @@ from tabletalk.agentic.loop import (
     ModelCall,
     RecordedLLM,
     check_claim,
+    tool_output,
 )
 from tabletalk.agentic.spec import ResolvedTool, SpecError, ToolSpec, load_tools
 from tabletalk.agentic.tools import ToolRun
 from tabletalk.agentic.warehouse import JsonScalar
-from tabletalk.agents import Agent, ResolvedAgent
+from tabletalk.agents import Agent, PrefetchCall, ResolvedAgent
 from tabletalk.connections import ReadOnlyConnection
 from tabletalk.inference import CachePolicy
 from tabletalk.interfaces import ToolCallingLLM
@@ -30,6 +33,7 @@ from tabletalk.project import Project
 from tabletalk.schemas import content_digest
 
 AGENT_RUNS_DIRECTORY = Path(".tabletalk") / "runs" / "agent"
+MAX_HISTORY_MESSAGES = 20
 
 
 class _Frozen(BaseModel):
@@ -62,6 +66,8 @@ class AgentRunReceipt(_Frozen):
     model_identity: str
     manifest_digest: str
     answered_at: str
+    history: list[dict[str, str]] = []
+    context: dict[str, JsonScalar] = {}
 
 
 # --- context -----------------------------------------------------------------------
@@ -78,7 +84,7 @@ def monitors_directory(project: Project) -> Path:
 def resolve_tools(
     project: Project, agent: ResolvedAgent, *, dialect: str
 ) -> dict[str, ResolvedTool]:
-    """Resolve the agent's tools; each must exist and read a model in the agent's scope."""
+    """Resolve the agent's tools; each must exist and read only models in the agent's scope."""
     specs: dict[str, ToolSpec] = load_tools(tools_directory(project))
     scope = {node.unique_id for node in agent.nodes}
     resolved: dict[str, ResolvedTool] = {}
@@ -86,9 +92,10 @@ def resolve_tools(
         if name not in specs:
             raise SpecError(f"Agent {agent.source.name} lists unknown tool '{name}'")
         tool = ResolvedTool(specs[name], project.manifest, dialect=dialect)
-        if tool.node.unique_id not in scope:
+        outside = [node.unique_id for node in tool.nodes if node.unique_id not in scope]
+        if outside:
             raise SpecError(
-                f"Tool {name} reads {tool.node.unique_id}, which is outside agent "
+                f"Tool {name} reads {', '.join(outside)}, which is outside agent "
                 f"{agent.source.name}'s scope"
             )
         resolved[name] = tool
@@ -202,6 +209,77 @@ def answer_trust(
     return ("unverified" if problems else "grounded"), problems
 
 
+def check_history(history: list[dict[str, str]] | None) -> list[dict[str, str]]:
+    """Return the last turns of a conversation, as plain user/assistant text."""
+    turns: list[dict[str, str]] = []
+    for index, item in enumerate(history or []):
+        if (
+            not isinstance(item, dict)
+            or set(item) != {"role", "content"}
+            or item["role"] not in {"user", "assistant"}
+            or not isinstance(item["content"], str)
+        ):
+            raise ValueError(
+                f"history[{index}] must be {{'role': 'user' | 'assistant', 'content': str}}"
+            )
+        turns.append({"role": item["role"], "content": item["content"]})
+    return turns[-MAX_HISTORY_MESSAGES:]
+
+
+def follow_up_history(previous: AgentRunReceipt) -> list[dict[str, str]]:
+    """The conversation so far, ending with ``previous``'s question and answer."""
+    return check_history(
+        [
+            *previous.history,
+            {"role": "user", "content": previous.question},
+            {"role": "assistant", "content": previous.answer},
+        ]
+    )
+
+
+def load_run(project: Project, run_id: str) -> AgentRunReceipt:
+    """Read a stored agent run receipt by id."""
+    if re.fullmatch(r"arun_[0-9a-f]{16}", run_id) is None:
+        raise ValueError(f"'{run_id}' is not an agent run id such as arun_0123456789abcdef")
+    path = project.root / AGENT_RUNS_DIRECTORY / f"{run_id}.json"
+    if not path.is_file():
+        raise ValueError(f"No stored agent run {run_id} under {path.parent}")
+    return AgentRunReceipt.model_validate_json(path.read_text())
+
+
+def _prefetch_arguments(
+    call: PrefetchCall, context: dict[str, JsonScalar], now: datetime
+) -> dict[str, Any]:
+    arguments: dict[str, Any] = {}
+    for name, value in call.args:
+        if value == "$now":
+            arguments[name] = now.replace(microsecond=0).isoformat()
+        elif value == "$today":
+            arguments[name] = now.date().isoformat()
+        elif isinstance(value, str) and value.startswith("$context."):
+            key = value.removeprefix("$context.")
+            if key not in context:
+                raise ValueError(
+                    f"prefetch {call.tool} needs context '{key}'; pass it with the question "
+                    f"(ask(..., context={{'{key}': ...}}) or --context {key}=...)"
+                )
+            arguments[name] = context[key]
+        else:
+            arguments[name] = value
+    return arguments
+
+
+def check_prefetch(agent: Agent, tools: dict[str, ResolvedTool]) -> None:
+    """Each prefetch call must pass exactly the arguments its tool declares."""
+    for call in agent.prefetch:
+        expected = set(tools[call.tool].spec.parameters)
+        if {name for name, _ in call.args} != expected:
+            raise SpecError(
+                f"Agent {agent.name} prefetch: {call.tool} needs arguments "
+                + (", ".join(sorted(expected)) or "none")
+            )
+
+
 def ask(
     project: Project,
     agent_name: str,
@@ -210,28 +288,69 @@ def ask(
     cache_policy: CachePolicy | None = None,
     llm: ToolCallingLLM | None = None,
     connection: ReadOnlyConnection | None = None,
+    history: list[dict[str, str]] | None = None,
+    context: dict[str, JsonScalar] | None = None,
 ) -> AgentRunReceipt:
-    """Answer ``question`` with a tool-using agent and store the receipt."""
+    """Answer ``question`` with a tool-using agent and store the receipt.
+
+    ``history`` is the conversation so far as ``{"role", "content"}`` messages; only
+    the last 20 are sent. Earlier answers are context, not evidence: every claim in
+    this answer must cite rows fetched in this run. ``context`` fills the agent's
+    ``$context.<name>`` prefetch arguments, for example the line a user is viewing.
+    """
     agent: Agent = project.agent(agent_name)
     if not agent.uses_tools:
         raise ValueError(f"Agent {agent_name} has no tools; use the question → SQL runtime")
+    turns = check_history(history)
+    values = dict(context or {})
     resolved = agent.resolve(project.manifest)
     warehouse = connection or project.connection()
+    tools = resolve_tools(project, resolved, dialect=warehouse.dialect)
+    check_prefetch(agent, tools)
     model = llm or tool_llm(project, cache_policy)
     tag = ("agent:" + agent.name, content_digest(question))
     loop = AgentLoop(
         agent=resolved,
         manifest=project.manifest,
-        tools=resolve_tools(project, resolved, dialect=warehouse.dialect),
+        tools=tools,
         connection=warehouse,
         llm=model,
         tag=tag,
     )
+    now = datetime.now(UTC)
+    snapshot = []
+    for call in agent.prefetch:
+        run = toolkit.call(
+            tools[call.tool],
+            _prefetch_arguments(call, values, now),
+            connection=warehouse,
+            origin="prefetch",
+            tag=tag,
+            max_scan_bytes=agent.max_scan_bytes,
+        )
+        run = loop.add_evidence(run, source=f"tool:{call.tool}")
+        snapshot.append({"tool": call.tool, "arguments": run.arguments, **tool_output(run)})
+    messages: list[dict[str, Any]] = [{"role": "system", "content": system_prompt(resolved)}]
+    if snapshot:
+        messages.append(
+            {
+                "role": "system",
+                "content": "Fetched before this conversation turn (cite these evidence rows "
+                "like any tool result):\n" + json.dumps(snapshot, default=str),
+            }
+        )
+    if turns:
+        messages.append(
+            {
+                "role": "system",
+                "content": "Earlier turns of this conversation follow. Numbers in earlier "
+                "answers are not evidence: call tools again to cite them.",
+            }
+        )
+    messages.extend(turns)
+    messages.append({"role": "user", "content": question})
     result = loop.run(
-        [
-            {"role": "system", "content": system_prompt(resolved)},
-            {"role": "user", "content": question},
-        ],
+        messages,
         schema=ANSWER_SCHEMA,
         schema_name="agent_answer",
         limits=Limits(max_rounds=agent.max_tool_rounds),
@@ -255,6 +374,8 @@ def ask(
         "model_identity": model_identity(project),
         "manifest_digest": project.manifest.digest,
         "answered_at": datetime.now(UTC).isoformat(),
+        "history": turns,
+        "context": values,
     }
     run_id = (
         "arun_"
@@ -263,6 +384,8 @@ def ask(
                 key: value
                 for key, value in body.items()
                 if key not in {"claims", "tool_runs", "model_calls"}
+                # Leave empty conversation fields out so single questions keep their ids.
+                and not (key in {"history", "context"} and not value)
             }
         ).removeprefix("sha256:")[:16]
     )

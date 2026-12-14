@@ -26,6 +26,7 @@ TOOL_SCHEMA = "tabletalk.tool/v1"
 ALERT_SCHEMA = "tabletalk.alert/v1"
 MONITOR_RUN_SCHEMA = "tabletalk.monitor-run/v1"
 AGENT_RUN_SCHEMA = "tabletalk.agent-run/v1"
+AGENT_EVAL_SCHEMA = "tabletalk.agent-eval/v1"
 
 
 class SchemaVersionError(ValueError):

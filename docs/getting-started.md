@@ -12,6 +12,9 @@ dbt docs generate
 tabletalk init
 ```
 
+On dbt Fusion, which writes no `catalog.json`, run `dbt build` and then
+`tabletalk catalog` after `tabletalk init`.
+
 Initialization finds `dbt_project.yml` and `manifest.json`. It selects a DuckDB
 or Snowflake target from the dbt profile. SQLite targets also work for tests. It writes a small
 `tabletalk.yaml` file. Credentials remain in the profile or environment.
