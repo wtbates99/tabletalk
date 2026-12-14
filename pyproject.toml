@@ -1,19 +1,23 @@
 [build-system]
-requires = ["hatchling"]
+requires = ["hatchling", "hatch-fancy-pypi-readme>=24.1"]
 build-backend = "hatchling.build"
 
 [project]
 name = "tabletalk"
-version = "0.7.0"
-description = "dbt-native development, evaluation, and observability for trusted data agents"
-readme = "README.md"
+version = "0.8.0"
+description = "Trusted data agents on dbt: exposure-scoped agents, deterministic monitors, receipts, and evals"
+dynamic = ["readme"]
 requires-python = ">=3.11"
 license = "Apache-2.0"
 license-files = ["LICENSE", "LICENSE_HISTORY.md"]
 authors = [{ name = "William Bates", email = "wbates@palanbates.com" }]
-keywords = ["sql", "llm", "dbt", "evaluation", "data-agents", "observability"]
+keywords = ["dbt", "llm", "data-agents", "monitoring", "anomaly-detection", "evaluation", "sql", "observability"]
 classifiers = [
     "Development Status :: 3 - Alpha",
+    "Intended Audience :: Developers",
+    "Operating System :: OS Independent",
+    "Topic :: Database",
+    "Topic :: Scientific/Engineering :: Artificial Intelligence",
     "Programming Language :: Python :: 3.11",
     "Programming Language :: Python :: 3.12",
     "Programming Language :: Python :: 3.13",
@@ -22,7 +26,7 @@ classifiers = [
 dependencies = [
     "pyyaml>=6.0",
     "click>=8.0",
-    "openai>=1.0.0",
+    "openai>=1.106",  # callable api_key (Entra ID token provider)
     "rich>=13.0",
     "sqlglot>=30.14",
     "pydantic>=2.6",
@@ -32,10 +36,12 @@ dependencies = [
 snowflake = ["snowflake-connector-python>=3.0"]
 duckdb    = ["duckdb>=0.9"]
 mcp       = ["mcp>=2,<3"]
+azure     = ["azure-identity>=1.15"]  # get_bearer_token_provider
 all = [
     "snowflake-connector-python>=3.0",
     "duckdb>=0.9",
     "mcp>=2,<3",
+    "azure-identity>=1.15",
 ]
 
 [project.scripts]
@@ -44,6 +50,8 @@ tabletalk = "tabletalk.cli:cli"
 [project.urls]
 Homepage   = "https://github.com/wtbates99/tabletalk"
 Repository = "https://github.com/wtbates99/tabletalk"
+Changelog  = "https://github.com/wtbates99/tabletalk/blob/main/CHANGELOG.md"
+Issues     = "https://github.com/wtbates99/tabletalk/issues"
 
 [dependency-groups]
 dev = [
@@ -57,6 +65,7 @@ dev = [
     "myst-parser>=3.0",
     "dbt-duckdb>=1.9,<2",
     "mcp>=2,<3",
+    "furo>=2024.8.6",
 ]
 
 [tool.pytest.ini_options]
@@ -95,3 +104,19 @@ strict = true
 plugins = ["pydantic.mypy"]
 ignore_missing_imports = true
 exclude = ["tabletalk/tests/"]
+
+# PyPI renders the README without the repository around it: point relative images
+# at raw files and relative links at GitHub.
+[tool.hatch.metadata.hooks.fancy-pypi-readme]
+content-type = "text/markdown"
+
+[[tool.hatch.metadata.hooks.fancy-pypi-readme.fragments]]
+path = "README.md"
+
+[[tool.hatch.metadata.hooks.fancy-pypi-readme.substitutions]]
+pattern = '(!\[[^\]]*\]\()(?!https?://)([^)]+)\)'
+replacement = '\1https://raw.githubusercontent.com/wtbates99/tabletalk/main/\2)'
+
+[[tool.hatch.metadata.hooks.fancy-pypi-readme.substitutions]]
+pattern = '(\]\()(?!https?://|mailto:|#)([^)]+)\)'
+replacement = '\1https://github.com/wtbates99/tabletalk/blob/main/\2)'

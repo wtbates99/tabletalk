@@ -1,5 +1,45 @@
 # Changelog
 
+## 0.8.0 (2026-12-14)
+
+### Added
+
+- **Agents, tools, and monitors (milestone 1).** An agent can be scoped to a
+  dbt exposure and answer through named read-only tools (`tools/*.yaml`) plus
+  built-in `describe_model` and `lineage`, with checked claims and an
+  `agent-run/v1` receipt. `tabletalk monitor run` evaluates
+  `compare_to_baseline@1` deterministically (stale and missing data, planned
+  downtime, small baselines), tracks incidents in SQLite, has the monitor's
+  agent investigate only breaches that open or escalate, and writes
+  `alert/v1` messages. `tabletalk monitor backtest` replays the checks over a
+  range. Model turns are recorded and replay offline. Example:
+  `examples/dbt-operations`.
+- **Tool calls on every LLM provider.** `ollama`, `openai`, and
+  `openai-compatible` run the same agent loop over chat completions.
+- **`azure-foundry` provider.** Entra ID and the Responses API, with tool calls.
+  Install `tabletalk[azure]`. Not yet run against a real deployment.
+- **`compare_to_previous@1`.** Compare a window with the windows just before
+  it, for example the last 7 days against the 7 days before. `check.window`
+  sets a window of several hours or days for either comparison.
+- **List parameters for tools.** `type: array` with `items`, used as
+  `column IN (:name)`; each element is its own typed literal.
+- **`search_models` built-in.** Keyword search over the names, descriptions, and
+  columns of the models in an agent's scope.
+
+### Changed
+
+- **Documentation.** A new README, an agents, tools, and monitors guide, an
+  example README, a security policy, and a Furo-themed docs site that CI builds
+  with warnings as errors. Terminal screenshots in `docs/images/` are rendered
+  from real CLI runs by `make screenshots`.
+- **Terminal output.** `monitor run`, `monitor backtest`, and tool-agent answers
+  render like answer receipts: a headline panel, an outcome table, events, and
+  an investigation panel.
+- **Developer commands.** `make check`, `make docs`, `make screenshots`, and
+  `make monitors`. CI type-checks `scripts/` and verifies the new modules ship in
+  the wheel. The PyPI page gets absolute image and link URLs.
+- Alert locations in receipts are relative to the project, not absolute paths.
+
 ## 0.7.0 (2026-10-31)
 
 TableTalk is alpha software in maintenance mode. See the README's Status

@@ -34,7 +34,7 @@ repos:
         types: [python]
       - id: mypy
         name: mypy --strict
-        entry: uv run mypy tabletalk
+        entry: uv run mypy tabletalk scripts
         language: system
         types: [python]
         pass_filenames: false
