@@ -1,0 +1,73 @@
+version: 2
+
+models:
+  - name: fct_line_output
+    description: >
+      Hourly good and scrap unit counts reported by each production line at the
+      example plant. One row per line per reporting hour. Timestamps are UTC.
+    config:
+      group: production
+    columns:
+      - name: line_id
+        description: Production line identifier (L1, L2, L3).
+        data_tests:
+          - not_null
+          - accepted_values:
+              arguments:
+                values: [L1, L2, L3]
+      - name: produced_at
+        description: Middle of the reporting hour in UTC.
+        data_tests: [not_null]
+      - name: units_good
+        description: Units that passed inspection during the reporting hour.
+        data_tests: [not_null]
+      - name: units_scrap
+        description: Units scrapped during the reporting hour.
+      - name: loaded_at
+        description: When the row was loaded into the warehouse, in UTC.
+
+  - name: fct_downtime_events
+    description: >
+      Unplanned stops on production lines, one row per event, with the operator's
+      reason code. Timestamps are UTC.
+    config:
+      group: production
+    columns:
+      - name: event_id
+        description: Downtime event identifier.
+        data_tests: [unique, not_null]
+      - name: line_id
+        description: Production line identifier.
+      - name: started_at
+        description: When the line stopped, in UTC.
+      - name: ended_at
+        description: When the line restarted, in UTC.
+      - name: reason_code
+        description: Operator-entered stop reason, for example CONVEYOR_JAM.
+      - name: downtime_minutes
+        description: Minutes between stop and restart.
+
+  - name: dim_planned_downtime
+    description: >
+      Scheduled maintenance and changeover windows per line. Output is expected to
+      be low or zero inside these windows. Timestamps are UTC.
+    config:
+      group: production
+    columns:
+      - name: plan_id
+        description: Planned downtime identifier.
+        data_tests: [unique, not_null]
+      - name: line_id
+        description: Production line identifier.
+      - name: starts_at
+        description: Planned start, in UTC.
+      - name: ends_at
+        description: Planned end, in UTC.
+      - name: activity
+        description: Planned activity, for example PREVENTIVE_MAINTENANCE.
+
+groups:
+  - name: production
+    owner:
+      name: Production Operations
+      email: production-ops@example.com

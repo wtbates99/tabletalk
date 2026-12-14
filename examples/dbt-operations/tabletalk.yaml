@@ -1,0 +1,27 @@
+schema_version: tabletalk.project/v1
+dbt:
+  project_dir: .
+  manifest: target/manifest.json
+  catalog: target/catalog.json
+  run_results: target/run_results.json
+  target: dev
+  profiles_dir: .
+
+# Ollama's cloud models run through the local Ollama app (`ollama signin`).
+llm:
+  provider: ollama
+  model: gemma4:31b-cloud
+  max_tokens: 2000
+  temperature: 0
+
+# Azure AI Foundry instead: Entra ID through azure-identity's DefaultAzureCredential.
+# Set both variables in your environment; never write the endpoint or deployment here.
+# llm:
+#   provider: azure-foundry
+#   base_url: ${AZURE_OPENAI_BASE_URL}
+#   model: ${AZURE_OPENAI_DEPLOYMENT}
+#   max_output_tokens: 2000
+
+# Recorded model responses live in git so tests and CI replay without a model.
+inference:
+  store: demo/inference

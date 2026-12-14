@@ -10,7 +10,13 @@ from typing import Any
 
 from openai import OpenAI
 
-from tabletalk.interfaces import LLMProvider, validate_structured_value
+from tabletalk.interfaces import (
+    LLMProvider,
+    ModelTurn,
+    ToolCall,
+    ToolCallingLLM,
+    validate_structured_value,
+)
 
 
 def _json_object(content: str, model: str) -> dict[str, Any]:
@@ -44,7 +50,52 @@ def _json_object(content: str, model: str) -> dict[str, Any]:
     return value
 
 
-class OpenAIProvider(LLMProvider):
+def chat_messages(input_items: list[dict[str, Any]]) -> list[dict[str, Any]]:
+    """Translate Responses-style input items into chat-completions messages.
+
+    The agent loop speaks Responses items so one loop serves every provider:
+    ``function_call`` items become an assistant message with ``tool_calls`` and
+    ``function_call_output`` items become ``tool`` messages.
+    """
+    messages: list[dict[str, Any]] = []
+    for item in input_items:
+        kind = item.get("type")
+        if kind == "function_call":
+            call = {
+                "id": item["call_id"],
+                "type": "function",
+                "function": {"name": item["name"], "arguments": item["arguments"]},
+            }
+            previous = messages[-1] if messages else None
+            if previous and previous["role"] == "assistant" and "tool_calls" in previous:
+                previous["tool_calls"].append(call)
+            else:
+                messages.append({"role": "assistant", "content": None, "tool_calls": [call]})
+        elif kind == "function_call_output":
+            messages.append(
+                {"role": "tool", "tool_call_id": item["call_id"], "content": item["output"]}
+            )
+        elif "role" in item:
+            messages.append({"role": item["role"], "content": item.get("content", "")})
+    return messages
+
+
+def chat_tools(tools: list[dict[str, Any]]) -> list[dict[str, Any]]:
+    """Translate flat Responses tool definitions into chat-completions tools."""
+    return [
+        {
+            "type": "function",
+            "function": {
+                key: tool[key]
+                for key in ("name", "description", "parameters", "strict")
+                if key in tool
+            },
+        }
+        for tool in tools
+    ]
+
+
+class OpenAIProvider(LLMProvider, ToolCallingLLM):
     def __init__(
         self,
         api_key: str,
@@ -171,6 +222,97 @@ class OpenAIProvider(LLMProvider):
             f"Configured model '{self.model}' failed structured output after one retry: "
             f"{last_error}"
         ) from last_error
+
+    def respond(
+        self,
+        input_items: list[dict[str, Any]],
+        *,
+        tools: list[dict[str, Any]],
+        json_schema: dict[str, Any],
+        schema_name: str,
+        tool_choice: str = "auto",
+    ) -> ModelTurn:
+        """One chat-completions turn of the agent loop.
+
+        While tools may be called, the schema goes in a system message rather than
+        ``response_format``: several OpenAI-compatible servers stop calling tools
+        when a response format is set. A final answer that is not a JSON object
+        gets one retry with ``response_format`` and no tools.
+        """
+        instruction = (
+            "When you have what you need, reply with only a JSON object matching this "
+            "JSON Schema, with no Markdown:\n"
+            + json.dumps(json_schema, separators=(",", ":"), sort_keys=True)
+        )
+        messages = [*chat_messages(input_items), {"role": "system", "content": instruction}]
+        request: dict[str, Any] = {
+            "model": self.model,
+            "messages": messages,
+            "max_tokens": self.max_tokens,
+            "temperature": self.temperature,
+        }
+        if self.reasoning_effort:
+            request["reasoning_effort"] = self.reasoning_effort
+        if tools and tool_choice != "none":
+            request["tools"] = chat_tools(tools)
+            request["tool_choice"] = tool_choice
+        else:
+            request["response_format"] = self._response_format(json_schema, schema_name)
+        input_tokens = output_tokens = 0
+        for attempt in range(2):
+            response = self.client.chat.completions.create(**request)
+            if response.usage:
+                input_tokens += int(response.usage.prompt_tokens or 0)
+                output_tokens += int(response.usage.completion_tokens or 0)
+                self.last_usage = {
+                    "prompt_tokens": input_tokens,
+                    "completion_tokens": output_tokens,
+                }
+            message = response.choices[0].message
+            calls = tuple(
+                ToolCall(str(call.id), str(call.function.name), str(call.function.arguments))
+                for call in (message.tool_calls or ())
+            )
+            if calls:
+                return ModelTurn(
+                    text=message.content or "",
+                    tool_calls=calls,
+                    output_items=tuple(
+                        {
+                            "type": "function_call",
+                            "call_id": call.call_id,
+                            "name": call.name,
+                            "arguments": call.arguments,
+                        }
+                        for call in calls
+                    ),
+                    input_tokens=input_tokens,
+                    output_tokens=output_tokens,
+                )
+            try:
+                value = _json_object(message.content or "", self.model)
+            except ValueError:
+                if attempt:
+                    raise
+                request.pop("tools", None)
+                request.pop("tool_choice", None)
+                request["response_format"] = self._response_format(json_schema, schema_name)
+                continue
+            return ModelTurn(
+                text=json.dumps(value),
+                tool_calls=(),
+                output_items=(),
+                input_tokens=input_tokens,
+                output_tokens=output_tokens,
+            )
+        raise AssertionError("unreachable")
+
+    @staticmethod
+    def _response_format(json_schema: dict[str, Any], name: str) -> dict[str, Any]:
+        return {
+            "type": "json_schema",
+            "json_schema": {"name": name, "strict": True, "schema": json_schema},
+        }
 
     def generate_chat_stream(self, messages: list[dict[str, str]]) -> Generator[str, None, None]:
         request: dict[str, Any] = {

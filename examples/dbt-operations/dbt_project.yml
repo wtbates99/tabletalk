@@ -1,0 +1,19 @@
+name: operations
+version: 1.0.0
+config-version: 2
+profile: operations
+model-paths: [models]
+seed-paths: [seeds]
+models:
+  operations:
+    marts:
+      +materialized: table
+seeds:
+  operations:
+    +column_types:
+      produced_at: timestamp
+      loaded_at: timestamp
+      started_at: timestamp
+      ended_at: timestamp
+      starts_at: timestamp
+      ends_at: timestamp

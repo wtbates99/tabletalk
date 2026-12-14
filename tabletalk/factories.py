@@ -8,7 +8,7 @@ from typing import Any
 
 from tabletalk.interfaces import DatabaseProvider, LLMProvider
 
-SUPPORTED_LLM_PROVIDERS = ("ollama", "openai", "openai-compatible")
+SUPPORTED_LLM_PROVIDERS = ("ollama", "openai", "openai-compatible", "azure-foundry")
 SUPPORTED_DB_PROVIDERS = ("duckdb", "snowflake", "sqlite")
 
 _DB_INSTALL_HINTS = {
@@ -34,6 +34,24 @@ def get_llm_provider(config: dict[str, Any]) -> LLMProvider:
         raise ValueError(
             f"Unsupported LLM provider '{provider}'. Supported: "
             + ", ".join(SUPPORTED_LLM_PROVIDERS)
+        )
+    if provider == "azure-foundry":
+        missing = [name for name in ("base_url", "model") if not config.get(name)]
+        if missing:
+            raise ValueError(
+                "azure-foundry requires: " + ", ".join(missing) + ". Use environment "
+                "references such as ${AZURE_OPENAI_BASE_URL} and ${AZURE_OPENAI_DEPLOYMENT}."
+            )
+        from tabletalk.providers.azure_foundry_provider import AzureFoundryProvider
+
+        temperature = config.get("temperature")
+        return AzureFoundryProvider(
+            base_url=resolve_env_vars(str(config["base_url"])),
+            model=resolve_env_vars(str(config["model"])),
+            max_output_tokens=int(config.get("max_output_tokens", 2000)),
+            temperature=float(temperature) if temperature is not None else None,
+            reasoning_effort=config.get("reasoning_effort"),
+            request_timeout_seconds=float(config.get("request_timeout_seconds", 60)),
         )
     from tabletalk.providers.openai_provider import OpenAIProvider
 

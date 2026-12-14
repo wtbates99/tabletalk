@@ -1383,6 +1383,13 @@ def ask(
     question_text = " ".join(question)
     policy = CachePolicy(cache_policy) if cache_policy else None
     try:
+        uses_tools = project.agent(agent_name).uses_tools
+    except Exception as exc:
+        _fail(exc)
+    if uses_tools:
+        _ask_tool_agent(project, agent_name, question_text, policy, output_format)
+        return
+    try:
         trace = project.answer(agent_name, question_text, cache_policy=policy)
         receipt = project.receipt(trace)
     except ReplayMissError as exc:
@@ -1395,6 +1402,138 @@ def ask(
         console.print(render_receipt(receipt))
     if not trace.passed:
         raise click.exceptions.Exit(EXIT_VALIDATION_FAILURE)
+
+
+def _ask_tool_agent(
+    project: Project,
+    agent_name: str,
+    question: str,
+    policy: CachePolicy | None,
+    output_format: str,
+) -> None:
+    from tabletalk.agentic.chat import ask as ask_agent
+
+    try:
+        receipt = ask_agent(project, agent_name, question, cache_policy=policy)
+    except ReplayMissError as exc:
+        _fail(exc, EXIT_REPLAY_MISS)
+    except Exception as exc:
+        _fail(exc)
+    if output_format == "json":
+        click.echo(receipt.model_dump_json(indent=2))
+    else:
+        from tabletalk.agentic.render import render_agent_answer
+
+        console.print(render_agent_answer(receipt), highlight=False)
+    if receipt.trust != "grounded":
+        raise click.exceptions.Exit(EXIT_VALIDATION_FAILURE)
+
+
+EXIT_NOT_SETTLED = 7
+
+
+@cli.group()
+def monitor() -> None:
+    """Run and backtest monitors: deterministic checks investigated by an agent."""
+
+
+def _monitor_time(value: str) -> datetime:
+    from tabletalk.agentic.monitor import parse_timestamp
+
+    return parse_timestamp(value)
+
+
+@monitor.command("run")
+@click.argument("name")
+@click.option("--project-folder", default=".", type=click.Path(file_okay=False))
+@click.option("--window-end", help="Window end with a UTC offset, e.g. 2026-03-10T20:00:00Z.")
+@click.option("--as-of", help="Run the latest settled window at this time (default: now).")
+@click.option("--shadow", is_flag=True, help="Force shadow mode: alerts go to the shadow sink.")
+@click.option("--publish-backfill", is_flag=True, help="Publish events for an older window.")
+@click.option(
+    "--cache-policy",
+    type=click.Choice([item.value for item in CachePolicy]),
+    help="Override inference.cache_policy for the investigation.",
+)
+@click.option(
+    "--format", "output_format", type=click.Choice(["terminal", "json"]), default="terminal"
+)
+def monitor_run(
+    name: str,
+    project_folder: str,
+    window_end: str | None,
+    as_of: str | None,
+    shadow: bool,
+    publish_backfill: bool,
+    cache_policy: str | None,
+    output_format: str,
+) -> None:
+    """Evaluate one monitor window; investigate and publish only what changed."""
+    from tabletalk.agentic import library
+    from tabletalk.agentic import monitor as monitors
+    from tabletalk.agentic.spec import SpecError
+
+    if window_end and as_of:
+        _fail(ValueError("Use --window-end or --as-of, not both"), EXIT_VALIDATION_FAILURE)
+    project = _project(project_folder)
+    try:
+        if window_end:
+            end = _monitor_time(window_end)
+        else:
+            moment = _monitor_time(as_of) if as_of else datetime.now(UTC)
+            end = library.latest_window_end(monitors.load_monitor(project, name), moment)
+        receipt, repeat = monitors.run(
+            project,
+            name,
+            end,
+            shadow=shadow,
+            publish_backfill=publish_backfill,
+            cache_policy=CachePolicy(cache_policy) if cache_policy else None,
+        )
+    except (SpecError, library.WindowError, ValueError) as exc:
+        _fail(exc, EXIT_VALIDATION_FAILURE)
+    except library.NotSettledError as exc:
+        _fail(exc, EXIT_NOT_SETTLED)
+    except ReplayMissError as exc:
+        _fail(exc, EXIT_REPLAY_MISS)
+    except Exception as exc:
+        _fail(exc)
+    if output_format == "json":
+        click.echo(receipt.model_dump_json(indent=2))
+        return
+    from tabletalk.agentic.render import render_monitor_run
+
+    console.print(render_monitor_run(receipt, repeat=repeat), highlight=False)
+
+
+@monitor.command("backtest")
+@click.argument("name")
+@click.option("--project-folder", default=".", type=click.Path(file_okay=False))
+@click.option("--from", "start", required=True, help="Range start with a UTC offset.")
+@click.option("--to", "end", required=True, help="Range end with a UTC offset.")
+@click.option(
+    "--format", "output_format", type=click.Choice(["terminal", "json"]), default="terminal"
+)
+def monitor_backtest(
+    name: str, project_folder: str, start: str, end: str, output_format: str
+) -> None:
+    """Replay a monitor's deterministic checks over a range: no model, no publishing."""
+    from tabletalk.agentic import monitor as monitors
+    from tabletalk.agentic.spec import SpecError
+
+    project = _project(project_folder)
+    try:
+        report = monitors.backtest(project, name, _monitor_time(start), _monitor_time(end))
+    except (SpecError, ValueError) as exc:
+        _fail(exc, EXIT_VALIDATION_FAILURE)
+    except Exception as exc:
+        _fail(exc)
+    if output_format == "json":
+        click.echo(report.model_dump_json(indent=2))
+        return
+    from tabletalk.agentic.render import render_backtest
+
+    console.print(render_backtest(report), highlight=False)
 
 
 @cli.command()

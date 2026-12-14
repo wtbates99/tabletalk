@@ -1,0 +1,15 @@
+version: 2
+
+exposures:
+  - name: line_output_board
+    label: Line Output Board
+    type: dashboard
+    maturity: medium
+    url: https://dashboards.example.com/line-output
+    description: Hourly line output board used in the shift stand-up.
+    depends_on:
+      - ref('fct_line_output')
+      - ref('fct_downtime_events')
+    owner:
+      name: Production Operations
+      email: production-ops@example.com

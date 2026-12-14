@@ -21,6 +21,11 @@ RUNTIME_SCHEMA = "tabletalk.runtime/v1"
 REPORT_SCHEMA = "tabletalk.report/v1"
 BASELINE_SCHEMA = "tabletalk.baseline/v1"
 LOCK_SCHEMA = "tabletalk.lock/v1"
+MONITOR_SCHEMA = "tabletalk.monitor/v1"
+TOOL_SCHEMA = "tabletalk.tool/v1"
+ALERT_SCHEMA = "tabletalk.alert/v1"
+MONITOR_RUN_SCHEMA = "tabletalk.monitor-run/v1"
+AGENT_RUN_SCHEMA = "tabletalk.agent-run/v1"
 
 
 class SchemaVersionError(ValueError):

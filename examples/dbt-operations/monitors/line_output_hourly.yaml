@@ -1,0 +1,40 @@
+schema_version: tabletalk.monitor/v1
+name: line_output_hourly
+description: Good units per line per hour compared with the same hour on the same weekday in prior weeks.
+owner: production-ops
+source:
+  model: fct_line_output
+  measure: {column: units_good, agg: sum}
+  time_column: produced_at
+  time_column_timezone: UTC
+  loaded_at_column: loaded_at
+check:
+  library: compare_to_baseline@1
+  grain: hour
+  timezone: America/Chicago
+  dimensions: [line_id]
+  settle: 15m
+  params:
+    baseline_weeks: 3
+    min_baseline_weeks: 2
+    aggregate: median
+    min_baseline_value: 10
+    drop_pct: 25
+  exclusions:
+    - model: dim_planned_downtime
+      start_column: starts_at
+      end_column: ends_at
+      match: {line_id: line_id}
+severity: high
+cooldown: 2h
+escalate_after: 3
+mode: shadow
+route: production-ops-alerts
+investigate:
+  agent: line-leader
+  prefetch:
+    - tool: line_downtime
+      args: {line_id: $slice.line_id, start: $window.start, end: $window.end}
+  max_tool_calls: 3
+  max_seconds: 60
+  max_total_tokens: 20000
